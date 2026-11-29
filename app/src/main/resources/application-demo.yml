@@ -1,0 +1,17 @@
+# Profile demo: CSDL RIÊNG (qlbh_demo) + nạp dữ liệu giả lập ở db/demo
+# (V900: 47 sản phẩm, 3 người bán; V901: ~145 đơn bán 60 ngày gần nhất).
+# Muốn làm mới dữ liệu demo: trong MySQL chạy  DROP DATABASE qlbh_demo;  rồi chạy lại ứng dụng.
+# Chạy: mvn spring-boot:run -Dspring-boot.run.profiles=demo
+# KHÔNG dùng profile này khi triển khai cho cửa hàng.
+spring:
+  datasource:
+    url: ${DB_URL_DEMO:jdbc:mysql://localhost:3306/qlbh_demo?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Ho_Chi_Minh}
+  flyway:
+    locations: classpath:db/migration,classpath:db/demo
+
+app:
+  initial-user:
+    username: demo
+    password: demo123
+  owner:
+    pin: "1234"

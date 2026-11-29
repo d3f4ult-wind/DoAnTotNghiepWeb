@@ -1,0 +1,364 @@
+TỔNG HỢP PHỎNG VẤN KHÁCH HÀNG PHỤC VỤ ĐỒ ÁN: ỨNG DỤNG WEB QUẢN LÝ BÁN
+HÀNG VÀ TỒN KHO
+============================================================
+
+MỤC ĐÍCH TÀI LIỆU
+
+Tài liệu này tổng hợp các câu hỏi đã được đặt ra trong quá trình khảo
+sát cửa hàng và câu trả lời tương ứng do chủ cửa hàng cung cấp. Nội dung
+được diễn đạt lại cho rõ ràng, mạch lạc hơn nhưng không chủ động thay
+đổi logic hoặc ý nghĩa câu trả lời.
+
+LƯU Ý VỀ ĐỘ TIN CẬY
+
+1.  Các câu trả lời dưới đây chỉ phản ánh thông tin chủ cửa hàng đã cung
+    cấp trong những lần trao đổi được ghi nhận.
+2.  Một số câu hỏi được đặt ra nhưng chưa có câu trả lời cụ thể. Những
+    nội dung đó được đánh dấu rõ là “CHƯA CÓ CÂU TRẢ LỜI”, không tự suy
+    diễn.
+3.  Ví dụ được nêu trong câu hỏi không mặc nhiên là yêu cầu đã được
+    khách hàng xác nhận.
+4.  Chủ cửa hàng không đồng ý cung cấp ảnh sổ ghi chép vì lý do bảo mật
+    thông tin kinh doanh.
+5.  Đây là bản tổng hợp đã biên tập, không phải bản ghi âm hoặc biên bản
+    phỏng vấn nguyên văn.
+
+============================================================ PHẦN I.
+THÔNG TIN CHUNG VỀ CỬA HÀNG
+============================================================
+
+CÂU 1. Cửa hàng hiện đang kinh doanh những nhóm mặt hàng nào?
+
+TRẢ LỜI CỦA KHÁCH HÀNG: Cửa hàng kinh doanh nhiều nhóm mặt hàng, bao
+gồm: - Điện nước. - Lọc nước. - Bếp từ. - Điện lạnh. - Điện gia dụng. -
+Thiết bị vệ sinh. - Gạch ốp lát.
+
+CÂU 2. Hiện tại có bao nhiêu người tham gia quản lý và bán hàng tại cửa
+hàng?
+
+TRẢ LỜI CỦA KHÁCH HÀNG: Có 3 người tham gia quản lý và bán hàng tại cửa
+hàng.
+
+CÂU 3. Thời gian hoạt động của cửa hàng như thế nào?
+
+TRẢ LỜI CỦA KHÁCH HÀNG: Thời gian hoạt động tương đối linh hoạt, thường
+trong khoảng từ 6:30 đến 23:30.
+
+CÂU 4. Hiện tại việc ghi chép thu, chi được thực hiện như thế nào?
+
+TRẢ LỜI CỦA KHÁCH HÀNG: Mỗi người bán hàng tự ghi chép các khoản thu,
+chi của mình.
+
+============================================================ PHẦN II.
+QUY TRÌNH BÁN HÀNG VÀ QUẢN LÝ THÔNG TIN
+============================================================
+
+CÂU 5. Cửa hàng hiện đang sử dụng phương pháp nào để quản lý thông tin
+hàng hóa và hoạt động bán hàng?
+
+TRẢ LỜI CỦA KHÁCH HÀNG: Cửa hàng hiện chủ yếu sử dụng sổ ghi chép thủ
+công. Các nhóm hàng được ghi chép trong những quyển sổ khác nhau.
+
+Thông tin được ghi nhận chủ yếu gồm: - Tên hàng hóa. - Loại hàng hóa. -
+Giá bán.
+
+Người bán thường ghi lại thông tin ngay sau khi thực hiện giao dịch.
+
+CÂU 6. Việc tìm kiếm và tra cứu lại thông tin đã ghi chép có thuận tiện
+không?
+
+TRẢ LỜI CỦA KHÁCH HÀNG: Việc tra cứu mất thời gian do thông tin được
+phân tán trong nhiều quyển sổ theo từng nhóm hàng. Khi cần tìm lại thông
+tin, người bán phải dò tìm trong các sổ tương ứng và đôi khi khó xác
+định được vị trí ghi chép.
+
+CÂU 7. Trong quá trình ghi chép thủ công có xảy ra tình trạng ghi nhầm
+hoặc thiếu thông tin không?
+
+TRẢ LỜI CỦA KHÁCH HÀNG: Thông tin khảo sát hiện có ghi nhận rằng việc
+ghi chép thủ công có thể phát sinh sai sót, chẳng hạn ghi nhầm hoặc
+thiếu thông tin. Tuy nhiên, chưa có câu trả lời chi tiết hơn về tần suất
+hoặc hậu quả cụ thể của các sai sót này.
+
+CÂU 8. Quy trình bán hàng thông thường tại cửa hàng diễn ra như thế nào?
+
+TRẢ LỜI CỦA KHÁCH HÀNG: Quy trình bán hàng thường diễn ra theo các
+bước: 1. Khách hàng đến cửa hàng. 2. Người bán hỏi nhu cầu của khách
+hàng. 3. Người bán tư vấn sản phẩm nếu cần thiết. 4. Người bán lấy sản
+phẩm cho khách hàng. 5. Người bán tính tiền và thực hiện thanh toán.
+
+CÂU 9. Giá bán sản phẩm có cố định hay thường xuyên thay đổi? Cửa hàng
+có áp dụng giảm giá không?
+
+TRẢ LỜI CỦA KHÁCH HÀNG: Giá bán thông thường tương đối cố định. Tuy
+nhiên, cửa hàng vẫn có thể linh hoạt giảm giá hoặc thương lượng với một
+số khách hàng, chẳng hạn như khách quen.
+
+CÂU 10. Cửa hàng hiện chấp nhận những hình thức thanh toán nào?
+
+TRẢ LỜI CỦA KHÁCH HÀNG: Cửa hàng chấp nhận thanh toán bằng tiền mặt và
+chuyển khoản ngân hàng.
+
+CÂU 11. Cửa hàng có phát sinh các giao dịch đặt cọc hoặc khách hàng mua
+hàng nhưng chưa thanh toán đầy đủ không?
+
+TRẢ LỜI CỦA KHÁCH HÀNG: Có phát sinh các trường hợp khách hàng đặt cọc
+hoặc còn nợ tiền hàng. Những thông tin này hiện được ghi chép thủ công
+trong sổ.
+
+============================================================ PHẦN III.
+QUẢN LÝ HÀNG HÓA VÀ TỒN KHO
+============================================================
+
+CÂU 12. Hiện tại cửa hàng có theo dõi số lượng hàng hóa tồn kho không?
+
+TRẢ LỜI CỦA KHÁCH HÀNG: Cửa hàng hiện chưa thực hiện việc theo dõi số
+lượng tồn kho một cách có hệ thống.
+
+CÂU 13. Việc không theo dõi số lượng tồn kho có gây khó khăn trong quá
+trình bán hàng không?
+
+TRẢ LỜI CỦA KHÁCH HÀNG: Có. Đã xảy ra tình huống khách hàng hỏi mua một
+sản phẩm, người bán yêu cầu khách chờ để đi lấy hàng, nhưng sau đó mới
+phát hiện sản phẩm đã hết hàng.
+
+Tình huống này khiến khách hàng mất thời gian chờ đợi và cửa hàng có thể
+bỏ lỡ cơ hội bán hàng.
+
+CÂU 14. Trong các vấn đề hiện tại, chủ cửa hàng ưu tiên giải quyết vấn
+đề nào?
+
+TRẢ LỜI CỦA KHÁCH HÀNG: Chủ cửa hàng đề cập đến sự bất tiện khi phải
+tính tiền thủ công và ghi nhớ giá bán của nhiều mặt hàng. Tuy nhiên, khi
+được yêu cầu lựa chọn một vấn đề cần ưu tiên giải quyết, chủ cửa hàng
+chọn vấn đề quản lý số lượng hàng hóa tồn kho.
+
+CÂU 15. Ngoài tên, loại hàng và giá bán, cửa hàng cần quản lý thêm những
+thông tin nào cho từng mặt hàng?
+
+TRẢ LỜI CỦA KHÁCH HÀNG: Chủ cửa hàng xác nhận cần quản lý thêm: - Giá
+nhập. - Nhà phân phối cung cấp hàng.
+
+GHI CHÚ: Trong câu hỏi khảo sát có nêu ví dụ về số sê-ri và thời hạn bảo
+hành. Tuy nhiên, khách hàng chưa xác nhận cần quản lý hai thông tin này.
+Không nên xem chúng là yêu cầu đã được xác nhận.
+
+============================================================ PHẦN IV.
+DOANH THU, THỐNG KÊ VÀ BÁO CÁO
+============================================================
+
+CÂU 16. Cửa hàng hiện có thực hiện thống kê doanh thu, chi phí hoặc lợi
+nhuận định kỳ không?
+
+TRẢ LỜI CỦA KHÁCH HÀNG: Cửa hàng hiện chưa thực hiện việc tổng hợp doanh
+thu, chi phí và lợi nhuận một cách thường xuyên, có hệ thống.
+
+CÂU 17. Chủ cửa hàng mong muốn hệ thống hỗ trợ những loại báo cáo nào?
+
+TRẢ LỜI CỦA KHÁCH HÀNG: Chủ cửa hàng có nhu cầu theo dõi: - Doanh thu
+theo ngày. - Doanh thu theo tuần. - Doanh thu theo tháng. - Các mặt hàng
+bán chạy.
+
+CÂU 18. Ngoài doanh thu theo ngày, tuần, tháng và những mặt hàng bán
+chạy nhất, cửa hàng còn muốn xem thêm thông tin nào để thuận tiện quản
+lý?
+
+TRẢ LỜI CỦA KHÁCH HÀNG: Chủ cửa hàng muốn hệ thống hỗ trợ: - Thông
+báo/cảnh báo các mặt hàng sắp hết. - Theo dõi các mặt hàng bán chậm.
+
+GHI CHÚ: Trong câu hỏi có đưa ra ví dụ về doanh thu theo từng người bán
+và theo nhóm hàng. Khách hàng chưa xác nhận hai loại báo cáo này.
+
+============================================================ PHẦN V.
+PHẦN MỀM QUẢN LÝ ĐÃ TỪNG SỬ DỤNG
+============================================================
+
+CÂU 19. Cửa hàng đã từng sử dụng phần mềm quản lý bán hàng nào chưa? Nếu
+có, vì sao không tiếp tục sử dụng?
+
+TRẢ LỜI CỦA KHÁCH HÀNG: Cửa hàng đã từng thử sử dụng phần mềm Sapo nhưng
+sau đó không tiếp tục sử dụng.
+
+Nguyên nhân là phần mềm có nhiều chức năng và cách sử dụng tương đối
+phức tạp đối với nhu cầu thực tế của cửa hàng. Trong 3 người tham gia
+quản lý và bán hàng, chỉ có một người biết cách sử dụng phần mềm.
+
+============================================================ PHẦN VI.
+BẢO MẬT VÀ DỮ LIỆU KINH DOANH
+============================================================
+
+CÂU 20. Chủ cửa hàng có yêu cầu gì về việc bảo mật thông tin kinh doanh
+không?
+
+TRẢ LỜI CỦA KHÁCH HÀNG: Chủ cửa hàng yêu cầu bảo mật thông tin doanh thu
+và dữ liệu kinh doanh của cửa hàng.
+
+GHI CHÚ: Đây là yêu cầu cần được xem xét khi thiết kế tài khoản, quyền
+truy cập và phạm vi dữ liệu mà từng người dùng được phép xem hoặc thao
+tác. Cách phân quyền cụ thể chưa được khách hàng mô tả chi tiết trong
+thông tin hiện có.
+
+CÂU 21. Chủ cửa hàng có đồng ý cung cấp hình ảnh sổ ghi chép hiện tại để
+phục vụ việc phân tích không?
+
+TRẢ LỜI CỦA KHÁCH HÀNG: Chủ cửa hàng không đồng ý cung cấp hình ảnh sổ
+ghi chép vì lý do bảo mật thông tin kinh doanh.
+
+============================================================ PHẦN VII.
+THUẾ VÀ XUẤT DỮ LIỆU
+============================================================
+
+CÂU 22. Khi kê khai thuế, cửa hàng có mẫu biểu cụ thể cần làm theo
+không, hay thường tự tổng hợp số liệu? Nếu có mẫu, có thể cung cấp một
+mẫu trống để tham khảo không?
+
+TRẢ LỜI CỦA KHÁCH HÀNG: Cửa hàng làm theo mẫu kê khai thuế dành cho hộ
+kinh doanh có doanh thu dưới 1 tỷ đồng/năm.
+
+GHI CHÚ: Khách hàng chưa cung cấp mẫu biểu trống trong thông tin đã ghi
+nhận. Việc xin mẫu trống là đề nghị khảo sát để tìm hiểu cấu trúc biểu
+mẫu, không phải khách hàng đã bàn giao mẫu.
+
+CÂU 23. Nếu hệ thống xuất bảng doanh thu theo kỳ ra Excel hoặc PDF thì
+có phù hợp với nhu cầu của cửa hàng không?
+
+TRẢ LỜI CỦA KHÁCH HÀNG: Khách hàng xác nhận hệ thống xuất bảng doanh thu
+theo kỳ ra file Excel.
+
+GHI CHÚ: Khách hàng chỉ xác nhận Excel. Chưa có xác nhận về nhu cầu xuất
+PDF.
+
+============================================================ PHẦN VIII.
+TÌNH HUỐNG THỰC TẾ DO KHÁCH HÀNG CUNG CẤP ĐỂ KIỂM THỬ
+============================================================
+
+CÂU 24. Chủ cửa hàng có thể cung cấp một vài tình huống bán hàng hoặc
+quản lý thường gặp để sử dụng làm bài thử cho ứng dụng không? Với mỗi
+tình huống, cần xác định thao tác cần thực hiện và kết quả được xem là
+đúng.
+
+TRẢ LỜI CỦA KHÁCH HÀNG: Khách hàng đã cung cấp tình huống thực tế liên
+quan đến việc phát hiện hết hàng khi khách đang chờ lấy sản phẩm.
+
+DIỄN BIẾN TÌNH HUỐNG: 1. Khách hàng đến cửa hàng mua hàng. 2. Người bán
+tiếp nhận thông tin về sản phẩm khách muốn mua. 3. Người bán thông báo
+khách chờ để mình đi lấy sản phẩm. 4. Khi đi lấy sản phẩm, người bán mới
+phát hiện món hàng đó đã hết.
+
+HẬU QUẢ: - Khách hàng mất thời gian chờ đợi. - Người bán mất công đi
+tìm/lấy hàng nhưng không thể giao sản phẩm. - Cửa hàng không bán được
+hàng và không tạo thêm được doanh thu từ giao dịch đó.
+
+Ý NGHĨA ĐỐI VỚI ĐỒ ÁN: Tình huống này cho thấy nhu cầu cần tra cứu được
+số lượng hàng hóa hiện có trước khi xác nhận khả năng cung cấp sản phẩm
+cho khách. Đây là căn cứ thực tế để xem xét chức năng quản lý tồn kho và
+hiển thị tình trạng còn hàng/hết hàng.
+
+GHI CHÚ VỀ CÁC VÍ DỤ KHÁC: Trong câu hỏi, người khảo sát có nêu ví dụ về
+khách quen xin giảm giá, khách mua nhiều món cùng lúc, khách đặt cọc
+hoặc mua chịu. Đây là ví dụ gợi ý để khách hàng cung cấp tình huống;
+chưa có câu trả lời xác nhận rằng khách hàng đã cung cấp các tình huống
+kiểm thử riêng cho những trường hợp đó.
+
+============================================================ PHẦN IX.
+CÁC NỘI DUNG ĐÃ HỎI NHƯNG CHƯA CÓ THÔNG TIN XÁC NHẬN ĐẦY ĐỦ
+============================================================
+
+Các nội dung sau cần được xem là chưa xác nhận hoặc cần khảo sát thêm,
+không tự chuyển thành yêu cầu chính thức:
+
+1.  Thông tin sản phẩm:
+    -   Số sê-ri.
+    -   Thời hạn bảo hành.
+    -   Các thuộc tính bổ sung khác ngoài giá nhập và nhà phân phối.
+2.  Báo cáo:
+    -   Doanh thu theo từng người bán.
+    -   Doanh thu theo nhóm hàng.
+    -   Các loại báo cáo khác ngoài những nội dung chủ cửa hàng đã xác
+        nhận.
+3.  Tình huống kiểm thử:
+    -   Khách quen xin giảm giá.
+    -   Khách mua nhiều món cùng lúc.
+    -   Khách đặt cọc.
+    -   Khách mua chịu. Các tình huống này đã được đưa ra làm ví dụ
+        trong câu hỏi, nhưng chưa có thông tin xác nhận rằng khách hàng
+        đã cung cấp đầy đủ diễn biến và kết quả mong muốn cho từng tình
+        huống.
+4.  Thuế và xuất dữ liệu:
+    -   Chưa có mẫu kê khai thuế trống được cung cấp.
+    -   Chưa xác nhận nhu cầu xuất PDF.
+    -   Cần tìm hiểu chính xác các cột/trường trong mẫu Excel mà cửa
+        hàng muốn sử dụng.
+5.  Bảo mật và triển khai:
+    -   Chủ cửa hàng yêu cầu bảo mật doanh thu, nhưng chưa có mô tả chi
+        tiết về quyền xem doanh thu của từng người.
+    -   Chưa có câu trả lời cụ thể được ghi nhận về việc lưu dữ liệu
+        trên một máy tính, trong mạng LAN hay trên Cloud.
+    -   Chưa có câu trả lời cụ thể được ghi nhận về quy trình sao lưu,
+        khôi phục dữ liệu và thời gian lưu trữ bản sao lưu.
+
+============================================================ PHẦN X.
+TỔNG HỢP HIỆN TRẠNG VÀ NHU CẦU ĐÃ ĐƯỢC GHI NHẬN
+============================================================
+
+A. HIỆN TRẠNG (AS-IS)
+
+-   Cửa hàng kinh doanh nhiều nhóm mặt hàng: điện nước, lọc nước, bếp
+    từ, điện lạnh, điện gia dụng, thiết bị vệ sinh và gạch ốp lát.
+-   Có 3 người tham gia quản lý và bán hàng.
+-   Cửa hàng sử dụng nhiều quyển sổ để ghi chép thông tin theo từng nhóm
+    hàng.
+-   Thông tin ghi chép chủ yếu gồm tên hàng, loại hàng và giá bán.
+-   Người bán tự ghi chép thu, chi của mình.
+-   Việc tra cứu thông tin từ nhiều quyển sổ mất thời gian.
+-   Việc tính tiền và ghi nhớ giá bán còn gây bất tiện.
+-   Cửa hàng chưa theo dõi số lượng tồn kho một cách có hệ thống.
+-   Đã xảy ra tình huống khách chờ lấy hàng nhưng người bán mới phát
+    hiện sản phẩm đã hết.
+-   Cửa hàng chưa tổng hợp doanh thu, chi phí và lợi nhuận định kỳ một
+    cách có hệ thống.
+-   Cửa hàng từng thử sử dụng Sapo nhưng ngừng sử dụng vì phần mềm phức
+    tạp; chỉ một trong ba người biết sử dụng.
+-   Cửa hàng yêu cầu bảo mật thông tin doanh thu và dữ liệu kinh doanh.
+-   Cửa hàng không cung cấp ảnh sổ ghi chép vì lý do bảo mật.
+
+B. NHU CẦU ĐÃ ĐƯỢC KHÁCH HÀNG XÁC NHẬN
+
+-   Quản lý thông tin hàng hóa.
+-   Quản lý giá nhập.
+-   Quản lý nhà phân phối cung cấp hàng.
+-   Theo dõi số lượng hàng hóa tồn kho.
+-   Hỗ trợ tra cứu tình trạng hàng hóa để tránh trường hợp khách chờ
+    nhưng hàng đã hết.
+-   Thống kê doanh thu theo ngày, tuần và tháng.
+-   Thống kê các mặt hàng bán chạy.
+-   Cảnh báo các mặt hàng sắp hết.
+-   Theo dõi các mặt hàng bán chậm.
+-   Xuất bảng doanh thu theo kỳ ra Excel.
+-   Bảo mật thông tin doanh thu và dữ liệu kinh doanh.
+-   Giao diện nên đơn giản, dễ sử dụng, phù hợp với người dùng tại cửa
+    hàng.
+
+C. NHỮNG ĐIỂM KHÔNG ĐƯỢC TỰ Ý COI LÀ ĐÃ ĐƯỢC KHÁCH HÀNG XÁC NHẬN
+
+-   Quản lý số sê-ri và thời hạn bảo hành.
+-   Xuất báo cáo PDF.
+-   Báo cáo doanh thu theo từng người bán hoặc nhóm hàng.
+-   Quy tắc phân quyền chi tiết cho từng tài khoản.
+-   Hình thức triển khai Local/LAN hay Cloud.
+-   Cơ chế sao lưu và khôi phục dữ liệu.
+-   Các tình huống kiểm thử ngoài tình huống hết hàng đã được khách hàng
+    mô tả.
+
+============================================================ KẾT THÚC
+TÀI LIỆU ============================================================
+
+GỢI Ý SỬ DỤNG Ở PHIÊN LÀM VIỆC MỚI
+
+Khi tiếp tục làm đồ án, hãy sử dụng tài liệu này làm nguồn thông tin
+khảo sát khách hàng đã ghi nhận. Cần phân biệt: - Thông tin khách hàng
+đã trả lời. - Yêu cầu khách hàng đã xác nhận. - Nội dung người khảo sát
+chỉ đưa ra làm ví dụ. - Nội dung còn thiếu cần hỏi lại.
+
+Không tự bổ sung câu trả lời hoặc biến đề xuất kỹ thuật của sinh viên
+thành yêu cầu của khách hàng.

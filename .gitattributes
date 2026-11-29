@@ -1,0 +1,13 @@
+# Chuẩn hoá ký tự xuống dòng khi commit (Windows dùng CRLF, Linux dùng LF).
+# Thiếu file này, mvnw có thể bị đổi sang CRLF và chạy lỗi trên Linux / Docker / VPS.
+* text=auto
+# Script chạy trên Linux/macOS: luôn LF
+mvnw text eol=lf
+*.sh text eol=lf
+# Script chạy trên Windows: luôn CRLF
+*.cmd text eol=crlf
+*.bat text eol=crlf
+# File nhị phân: Git không được đụng vào nội dung
+*.png binary
+*.xlsx binary
+*.jar binary

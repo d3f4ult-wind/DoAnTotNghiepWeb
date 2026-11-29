@@ -1,0 +1,71 @@
+@startuml usecase
+' Sơ đồ Use Case tổng quát – Hệ thống quản lý bán hàng và tồn kho
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+
+actor "Người bán hàng\n(Bố, Mẹ, Con gái)" as NB
+actor "Chủ cửa hàng" as CH
+CH -|> NB : là một
+
+rectangle "Hệ thống quản lý bán hàng và tồn kho" {
+  usecase "Đăng nhập" as UC_LOGIN
+
+  package "Danh mục" {
+    usecase "Quản lý nhóm hàng" as UC_CAT
+    usecase "Quản lý nhà phân phối" as UC_SUP
+    usecase "Quản lý sản phẩm" as UC_PROD
+    usecase "Tra cứu sản phẩm\n(còn / hết hàng)" as UC_SEARCH
+  }
+
+  package "Bán hàng" {
+    usecase "Lập đơn bán hàng" as UC_ORDER
+    usecase "Tự tính tổng tiền,\ngiảm giá / sửa giá" as UC_CALC
+    usecase "Trừ kho tự động" as UC_DEDUCT
+    usecase "Cảnh báo bán vượt tồn" as UC_OVERSELL
+    usecase "Ghi nhận trả nợ / đặt cọc" as UC_DEBT
+    usecase "Huỷ đơn" as UC_CANCEL
+    usecase "Tra cứu lịch sử đơn" as UC_HISTORY
+  }
+
+  package "Kho" {
+    usecase "Nhập hàng" as UC_RECEIPT
+    usecase "Kiểm kê, điều chỉnh tồn" as UC_ADJUST
+    usecase "Xem hàng sắp hết / hết hàng" as UC_LOW
+  }
+
+  package "Báo cáo (cần PIN chủ)" {
+    usecase "Nhập PIN chủ cửa hàng" as UC_PIN
+    usecase "Doanh thu ngày / tuần / tháng" as UC_REV
+    usecase "Hàng bán chạy / bán chậm" as UC_TOP
+    usecase "Lợi nhuận gộp" as UC_PROFIT
+    usecase "Xuất bảng doanh thu Excel\n(mẫu S1a-HKD)" as UC_EXPORT
+  }
+}
+
+NB --> UC_LOGIN
+NB --> UC_SEARCH
+NB --> UC_PROD
+NB --> UC_ORDER
+NB --> UC_HISTORY
+NB --> UC_DEBT
+NB --> UC_RECEIPT
+NB --> UC_LOW
+
+CH --> UC_CAT
+CH --> UC_SUP
+CH --> UC_ADJUST
+CH --> UC_CANCEL
+CH --> UC_REV
+CH --> UC_TOP
+CH --> UC_PROFIT
+CH --> UC_EXPORT
+
+UC_ORDER ..> UC_CALC : <<include>>
+UC_ORDER ..> UC_DEDUCT : <<include>>
+UC_OVERSELL ..> UC_ORDER : <<extend>>
+UC_REV ..> UC_PIN : <<include>>
+UC_TOP ..> UC_PIN : <<include>>
+UC_PROFIT ..> UC_PIN : <<include>>
+UC_EXPORT ..> UC_PIN : <<include>>
+@enduml

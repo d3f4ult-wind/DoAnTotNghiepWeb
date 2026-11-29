@@ -1,0 +1,27 @@
+# Đặc tả cơ sở dữ liệu (MySQL 8, InnoDB, utf8mb4)
+
+Nguồn sự thật: `app/src/main/resources/db/migration/V1__init_schema.sql` (Flyway). Sơ đồ: `erd.puml` / `erd.png`.
+
+Quy ước: tiền `DECIMAL(15,0)` (VND, không lẻ); số lượng `DECIMAL(12,2)` (gạch/ống có thể bán theo m², mét); trạng thái lưu `VARCHAR` + `CHECK`.
+
+| Bảng | Mục đích | Ghi chú thiết kế |
+|---|---|---|
+| `app_user` | Tài khoản đăng nhập chung của cửa hàng | Mật khẩu băm BCrypt |
+| `app_setting` | Cấu hình dạng key–value | `OWNER_PIN_HASH`: PIN chủ (BCrypt) |
+| `seller` | Người bán (Bố, Mẹ, Con gái) | Chọn trên mỗi đơn, không phải tài khoản riêng (D01) |
+| `category` | Nhóm hàng | Tùy chỉnh, không gắn cứng 7 nhóm |
+| `supplier` | Nhà phân phối | Yêu cầu KH (câu 15) |
+| `product` | Sản phẩm + tồn kho hiện tại | `stock_qty` = tồn hiện tại; `low_stock_threshold` riêng từng SP |
+| `sales_order` | Đơn bán (header) | Tổng tiền, giảm giá, hình thức & trạng thái thanh toán (nợ/cọc), người bán |
+| `sales_order_item` | Dòng hàng của đơn | **Lưu bản chụp** tên, đơn vị, giá niêm yết, giá bán thực, giá nhập tại thời điểm bán → báo cáo/lợi nhuận đúng dù sau này đổi giá |
+| `stock_receipt` / `_item` | Phiếu nhập hàng | Nhập → cộng tồn, cập nhật giá nhập |
+| `stock_movement` | **Sổ kho** (mọi biến động tồn) | Mỗi lần bán, huỷ, nhập, kiểm kê đều ghi 1 dòng: số thay đổi + tồn sau → truy vết được tồn kho |
+
+## Ràng buộc quan trọng
+- `CHECK` không âm cho tiền; `quantity > 0` ở dòng đơn / phiếu nhập.
+- `sales_order.payment_method IN ('CASH','TRANSFER')`, `payment_status IN ('PAID','PARTIAL','UNPAID')`, `status IN ('COMPLETED','CANCELLED')`.
+- `stock_qty` **được phép âm** về mặt CSDL (trường hợp người bán xác nhận bán khi sổ sách lệch); ứng dụng chặn mặc định và cảnh báo.
+- Khoá ngoại: `sales_order_item.order_id`, `stock_receipt_item.receipt_id` → `ON DELETE CASCADE`; các khoá ngoại khác `RESTRICT` (không xoá sản phẩm đã có giao dịch – chỉ ẩn bằng `active = false`).
+
+## Tính nhất quán khi bán hàng (D09)
+Lưu đơn chạy trong **một transaction**: `SELECT … FOR UPDATE` các dòng `product` (theo thứ tự id để tránh deadlock) → kiểm tra tồn → ghi `sales_order`, `sales_order_item` → trừ `stock_qty` và ghi `stock_movement` → commit. Lỗi bất kỳ bước nào → rollback toàn bộ.

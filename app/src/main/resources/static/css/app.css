@@ -1,0 +1,11 @@
+/* Giao diện cho người lớn tuổi: chữ to, nút lớn, tương phản rõ (N01). */
+html { font-size: 18px; }
+body { background: #f5f6f8; }
+.navbar-brand { font-weight: 700; }
+.navbar .nav-link { font-size: 1.05rem; padding: .6rem .9rem; }
+.btn { min-height: 44px; }
+.table td, .table th { vertical-align: middle; }
+.money { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.badge-stock { font-size: .85rem; }
+.page-title { font-size: 1.5rem; font-weight: 700; margin: 1rem 0; }
+.todo-box { border: 2px dashed #adb5bd; border-radius: .5rem; padding: 1.5rem; color: #6c757d; background: #fff; }

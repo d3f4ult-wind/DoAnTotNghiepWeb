@@ -1,0 +1,47 @@
+# ==== Danh sách file/thư mục Git BỎ QUA (không commit) ====
+# Một phần lấy theo mẫu chuẩn của Spring Initializr (tham khảo repo E:\thesis).
+
+### Kết quả build Maven (sinh lại được bằng mvnw) ###
+target/
+!**/src/main/**/target/
+!**/src/test/**/target/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+HELP.md
+# File jar của Maven Wrapper (chế độ only-script không cần, script tự tải)
+.mvn/wrapper/maven-wrapper.jar
+*.class
+*.log
+
+### Bí mật: mật khẩu DB, tài khoản... (chỉ commit file mẫu .env.example) ###
+.env
+*.env
+!.env.example
+
+### Bản sao lưu CSDL ###
+*.sql.gz
+backups/
+
+### Cấu hình riêng của IDE (mỗi máy một kiểu) ###
+# IntelliJ IDEA
+.idea/
+*.iws
+*.iml
+*.ipr
+# Eclipse / Spring Tool Suite
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+# NetBeans
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+# VS Code
+.vscode/

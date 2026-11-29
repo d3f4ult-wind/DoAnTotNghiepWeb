@@ -1,0 +1,78 @@
+# PLAN.md — Kế hoạch & tiến độ
+
+- Thời gian còn lại: 16/11/2026 → ~cuối 12/2026 – đầu 1/2027 (hạn bảo vệ chưa có lịch, ≥ 1,5 tháng).
+- Quỹ thời gian: vài buổi tối/tuần + Chủ nhật (~8–12 giờ/tuần).
+- Nguyên tắc: **MVP (bán hàng + trừ kho) xong trước tuần 4**; giai đoạn 2 là phần cộng điểm.
+
+## Tuần 1 (16–22/11) — Khởi tạo & thiết kế nền
+- [x] Khởi tạo thư mục đồ án + AGENTS.md, PLAN.md, docs/
+- [ ] `git init`, tạo repo GitHub (private)
+- [x] Use Case diagram (`docs/design/usecase.puml`)
+- [x] ERD + đặc tả bảng (`docs/design/erd.puml`, `docs/design/database.md`)
+- [x] Khung code Spring Boot trong `app/` (entity, repo, service, controller, Flyway, frontend khung, dữ liệu demo)
+- [ ] **Build & chạy thử lần đầu trên máy** (`mvn spring-boot:run -Dspring-boot.run.profiles=demo`), sửa lỗi compile nếu có
+- [ ] Báo cáo Ch.1 Khảo sát (dàn ý)
+
+## Tuần 2 (23–29/11) — Danh mục & nhập hàng
+- [ ] Nhóm hàng, nhà phân phối, sản phẩm – API ✅ xong; giao diện: danh sách SP ✅, form thêm/sửa ⬜
+- [ ] Tìm kiếm sản phẩm, hiển thị còn/hết hàng
+- [ ] Nhập hàng – API ✅; giao diện ⬜
+- [x] Dữ liệu giả lập (profile `demo`, 47 mặt hàng / 7 nhóm) – còn thiếu đơn bán mẫu
+- [ ] Báo cáo Ch.2 Công nghệ
+
+## Tuần 3 (30/11–6/12) — Bán hàng (cốt lõi)
+- [ ] Lập đơn: nhiều món, tự tính tổng, giảm giá/sửa giá, người bán, hình thức TT, ghi chú + trạng thái nợ
+- [ ] Lưu đơn + trừ kho trong 1 transaction, cảnh báo vượt tồn – API ✅; giao diện ⬜
+- [ ] Lịch sử đơn (lọc ngày, người bán) – API ✅; giao diện ⬜
+- [x] Đăng nhập (giữ phiên, ghi nhớ 30 ngày) + PIN chủ cho báo cáo (backend + trang login)
+- [ ] Activity + Sequence diagram
+- [ ] Báo cáo Ch.3 Phân tích thiết kế
+
+## ⭐ Demo cho GVHD (tuần 30/11–6/12) — ưu tiên cao nhất
+- [ ] Build & chạy được bản demo (`.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=demo"`)
+- [x] Backend bán hàng cho demo: xác nhận đơn + thanh toán, huỷ, thu nợ, lọc đơn còn nợ (`unpaidOnly`)
+- [x] Dữ liệu demo: ~145 đơn bán 60 ngày (V901), đã chạy thử trên MariaDB – tồn khớp sổ kho
+- [x] Toàn bộ backend comment chi tiết theo phong cách B + C (AGENTS.md quy tắc 9)
+- [ ] (Người làm frontend) Màn hình bán hàng: giỏ hàng (đơn nháp) → Xác nhận (thanh toán) / Huỷ (D18) – theo docs/frontendInstruction.md
+- [ ] (Người làm frontend) Màn hình nhập hàng, lịch sử đơn (cơ bản)
+- [ ] Dùng tạm tài khoản chung (D01) – ghi rõ khi demo là bước trung gian
+
+## Ngay sau demo — Tài khoản & phân quyền (D15)
+- [ ] Migration V2: `app_user` thêm vai trò (ADMIN/OWNER/STAFF), PIN băm, tên hiển thị; gộp `seller` vào `app_user`
+- [ ] Đổi người nhanh bằng PIN trên máy chung; điện thoại đăng nhập tài khoản riêng
+- [ ] Chỉ OWNER xem báo cáo / huỷ đơn hoàn thành / kiểm kê; ADMIN chỉ quản lý tài khoản
+- [ ] Màn hình quản lý tài khoản cho ADMIN
+- [x] OrderService / InventoryService / ReportService không gọi thẳng repository module khác (D13)
+- [ ] Cập nhật Use Case (bản vẽ của SV `docs/design/usecase.drawio`) + ERD theo D15–D18
+
+## Tuần 4 (7–13/12) — Cloud & demo lần 1
+- [ ] Thuê VPS, Docker Compose, domain + HTTPS (Caddy)
+- [ ] Backup mysqldump hằng đêm + bản sao về PC quán; thử khôi phục
+- [ ] Báo cáo doanh thu ngày/tuần/tháng, hàng sắp hết – API ✅; giao diện ⬜
+- [ ] Tinh chỉnh giao diện điện thoại
+- [ ] **CN 13/12: demo tại quán lần 1**, ghi góp ý
+
+## Tuần 5 (14–20/12) — Giai đoạn 2
+- [ ] Bán chạy, bán chậm (30 ngày), lợi nhuận gộp
+- [ ] Xuất Excel theo mẫu S1a-HKD
+- [ ] Kiểm kê điều chỉnh, tra đơn theo sản phẩm
+- [ ] Sửa theo góp ý lần 1
+- [ ] Báo cáo Ch.4 Triển khai
+
+## Tuần 6 (21–27/12) — Kiểm thử & dùng thử
+- [ ] Viết + chạy test case (`docs/design/testcases.md`)
+- [ ] Quán dùng thử lần 2, ghi góp ý, sửa
+- [ ] Báo cáo Ch.5 Kiểm thử & đánh giá
+
+## Tuần 7 (28/12–đầu 1) — Hoàn thiện
+- [ ] Hoàn thiện báo cáo, slide, tập demo, chuẩn bị câu hỏi phản biện
+
+---
+## Nhật ký
+<!-- Mỗi buổi: ngày — đã làm — đang dở — bước tiếp theo -->
+- 2026-11-20 — Tạo khung repo (AGENTS.md, CLAUDE.md, PLAN.md, docs/requirements.md, docs/decisions.md). Tiếp theo: git init, Use Case + ERD.
+- 2026-11-20 (tối) — Vẽ Use Case + ERD (PlantUML → PNG), đặc tả CSDL; dựng khung code Spring Boot 3.5 (55 file Java, đã kiểm tra cú pháp nhưng CHƯA build được do môi trường AI không tải được Maven). Tiếp theo: build & chạy demo trên máy, sửa lỗi compile; rồi làm giao diện bán hàng.
+- 2026-11-29 — Đối chiếu repo tham khảo E:\thesis: giữ kiến trúc modular monolith (D13); áp dụng Maven Wrapper, .gitattributes, .gitignore chuẩn (D14). Thầy cần demo trong tuần 30/11–6/12 → ưu tiên màn hình bán hàng. Tiếp theo: thảo luận lại Use Case của SV (file drawio, 5 trang) trước khi code.
+- 2026-11-29 (tối) — Thảo luận Use Case của SV. Chốt: D15 phân quyền ADMIN/CHỦ(bố, mẹ, con gái)/NHÂN VIÊN + đổi người bằng PIN (thay D01, làm sau demo); D16 gác biến thể; D17 bỏ “hàng đầy”, nhập hàng thuộc module Kho; D18 đơn nháp trên màn hình → xác nhận kèm thanh toán / huỷ. Cập nhật requirements.md. Tiếp theo: làm màn hình bán hàng cho demo.
+- 2026-11-29 (tối, tiếp) — Phân công: SV + AI làm backend/CSDL, người khác làm frontend theo docs/frontendInstruction.md (mới). Viết docs/design/FixUseCase.md hướng dẫn sửa Use Case. Tiếp theo: chốt phong cách comment rồi code backend cho demo.
+- 2026-11-29 (khuya) — Chốt phong cách comment B + C (ưu tiên B, không thẻ HTML). Viết lại toàn bộ 55 file Java theo phong cách mới; sửa ranh giới module (D13); thêm bộ lọc đơn còn nợ; thêm V901 đơn mẫu 60 ngày (đã chạy thử SQL trên MariaDB: 145 đơn, tồn = tổng sổ kho, doanh thu ~72tr/tháng hợp hộ < 1 tỷ). Java mới kiểm tra cú pháp, CHƯA compile – cần SV chạy `.\mvnw.cmd test` và `spring-boot:run` demo.

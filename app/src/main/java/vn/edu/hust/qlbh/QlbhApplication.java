@@ -1,0 +1,44 @@
+package vn.edu.hust.qlbh;
+
+// "import" = khai báo dùng class ở package khác (giống "from x import y" trong Python).
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
+
+/**
+ * ĐIỂM KHỞI ĐỘNG của toàn bộ ứng dụng (chạy hàm main bên dưới là ứng dụng chạy).
+ *
+ * Ứng dụng là một "Modular Monolith" (xem docs/decisions.md – D13): một chương trình duy nhất,
+ * bên trong chia module theo nghiệp vụ, mỗi module là một package con:
+ *   - auth      : đăng nhập, PIN chủ cửa hàng
+ *   - catalog   : nhóm hàng, nhà phân phối, sản phẩm
+ *   - seller    : người bán (tạm thời – sẽ gộp vào tài khoản theo D15)
+ *   - sales     : bán hàng, đơn hàng, thanh toán
+ *   - inventory : nhập hàng, kiểm kê, sổ kho
+ *   - report    : báo cáo
+ *   - common, config : phần dùng chung, cấu hình
+ *
+ * Annotation (chữ bắt đầu bằng @) là "nhãn" gắn lên class/hàm để Spring biết phải làm gì với nó.
+ */
+// @SpringBootApplication gộp 3 việc:
+//   1. Đánh dấu đây là class cấu hình gốc.
+//   2. Bật "auto-configuration": Spring tự cấu hình web server, kết nối MySQL, JPA, bảo mật…
+//      dựa trên các thư viện khai báo trong pom.xml và cấu hình trong application.yml.
+//   3. "Component scan": tự tìm mọi class có @Service, @RestController, @Component, @Repository…
+//      trong package vn.edu.hust.qlbh (và các package con) để tạo đối tượng và nối chúng với nhau.
+@SpringBootApplication
+// @ConfigurationPropertiesScan: tự tìm các class @ConfigurationProperties (ở đây: config/AppProperties)
+// để đọc khối "app:" trong application.yml.
+@ConfigurationPropertiesScan
+public class QlbhApplication {
+
+    /**
+     * Hàm main – Java luôn bắt đầu chạy chương trình từ đây.
+     *
+     * @param args tham số dòng lệnh (ví dụ --spring.profiles.active=demo), Spring tự đọc
+     */
+    public static void main(String[] args) {
+        // Khởi động Spring: tạo mọi đối tượng, chạy Flyway tạo bảng, bật web server ở cổng 8080.
+        SpringApplication.run(QlbhApplication.class, args);
+    }
+}
