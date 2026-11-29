@@ -1,4 +1,15 @@
 <!DOCTYPE html>
+<!--
+  FILE: static/orders.html
+  MÀN HÌNH: Lịch sử đơn hàng, chi tiết đơn, thu nợ & huỷ đơn (mục 4.7, 5.3 & 6A).
+  CHỨC NĂNG:
+    - Bộ lọc: từ ngày – đến ngày (mặc định hôm nay), người bán, trạng thái thanh toán.
+    - Nút nhanh "Đơn còn nợ": bật unpaidOnly=true và tự mở rộng khoảng ngày 3 tháng gần nhất.
+    - Bấm vào đơn -> mở hộp chi tiết (GET /api/orders/{id}):
+      + Nếu còn nợ: nút "Thu tiền" -> nhập số tiền trả thêm -> gửi PATCH với TỔNG đã trả.
+      + Nút "Huỷ đơn": hỏi xác nhận 2 lần (ghi rõ hàng được trả lại kho) -> POST .../cancel.
+      + Đơn đã huỷ: hiện mờ, gạch ngang, không có nút thao tác.
+-->
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
@@ -9,16 +20,128 @@
 </head>
 <body>
 <nav id="app-nav" data-active="orders"></nav>
-<main class="container-fluid py-2">
-  <h1 class="page-title">Đơn hàng</h1>
-  <div class="todo-box"><b>TODO (tuần 3) – lịch sử đơn (F10):</b>
-    <ul class="mb-0">
-      <li>Lọc theo ngày, người bán, trạng thái thanh toán: GET /api/orders?from=&amp;to=&amp;sellerId=&amp;paymentStatus=</li>
-      <li>Xem chi tiết: GET /api/orders/{id}; ghi nhận trả nợ: PATCH /api/orders/{id}/payment; huỷ đơn: POST /api/orders/{id}/cancel</li>
-    </ul></div>
+
+<main class="container-fluid py-2 pb-4">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1 class="page-title mb-2">Lịch sử đơn hàng</h1>
+    <!-- Các nút lọc nhanh dễ bấm cho bố mẹ -->
+    <div class="d-flex flex-wrap gap-2 mb-2">
+      <button type="button" class="btn btn-outline-primary" id="btn-quick-today">Đơn hôm nay</button>
+      <button type="button" class="btn btn-warning fw-bold" id="btn-quick-unpaid">Đơn còn nợ</button>
+    </div>
+  </div>
+
+  <!-- Bộ lọc chi tiết -->
+  <div class="card shadow-sm mb-3">
+    <div class="card-body">
+      <form id="orders-filter-form" class="row g-2 align-items-end">
+        <div class="col-6 col-md-2">
+          <label class="form-label fw-semibold mb-1" for="filter-from">Từ ngày</label>
+          <input type="date" class="form-control" id="filter-from">
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label fw-semibold mb-1" for="filter-to">Đến ngày</label>
+          <input type="date" class="form-control" id="filter-to">
+        </div>
+        <div class="col-12 col-sm-6 col-md-3" id="filter-seller-wrap">
+          <label class="form-label fw-semibold mb-1" for="filter-seller">Người bán</label>
+          <select class="form-select" id="filter-seller">
+            <option value="">Tất cả người bán</option>
+          </select>
+        </div>
+        <div class="col-12 col-sm-6 col-md-3">
+          <label class="form-label fw-semibold mb-1" for="filter-pay-status">Thanh toán</label>
+          <select class="form-select" id="filter-pay-status">
+            <option value="">Tất cả trạng thái</option>
+            <option value="PAID">Đã trả đủ</option>
+            <option value="PARTIAL">Đặt cọc – còn nợ</option>
+            <option value="UNPAID">Chưa trả (nợ)</option>
+          </select>
+        </div>
+        <div class="col-12 col-md-2">
+          <button type="submit" class="btn btn-primary w-100 fw-bold">Xem đơn</button>
+        </div>
+      </form>
+
+      <!-- Dòng báo khi đang ở chế độ lọc nhanh "Đơn còn nợ" -->
+      <div id="unpaid-mode-notice" class="alert alert-warning d-none mt-3 mb-0 py-2">
+        Đang hiện <strong>các đơn còn nợ</strong> (đặt cọc hoặc chưa trả, chưa huỷ) trong 3 tháng gần nhất.
+        <button type="button" class="btn btn-sm btn-outline-dark ms-2" id="btn-exit-unpaid">Xem tất cả</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Thanh tổng hợp nhanh danh sách đang xem -->
+  <div class="row g-2 mb-3">
+    <div class="col-4">
+      <div class="bg-white border rounded p-2 text-center shadow-sm">
+        <div class="small text-muted">Số đơn</div>
+        <div class="fw-bold fs-5" id="stat-count">0</div>
+      </div>
+    </div>
+    <div class="col-4">
+      <div class="bg-white border rounded p-2 text-center shadow-sm">
+        <div class="small text-muted">Tổng bán</div>
+        <div class="fw-bold fs-5 text-primary" id="stat-total">0 đ</div>
+      </div>
+    </div>
+    <div class="col-4">
+      <div class="bg-white border rounded p-2 text-center shadow-sm">
+        <div class="small text-muted">Còn nợ</div>
+        <div class="fw-bold fs-5 text-danger" id="stat-debt">0 đ</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bảng trên PC (>= 768px) -->
+  <div class="table-responsive bg-white rounded shadow-sm d-none d-md-block">
+    <table class="table table-hover mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Mã đơn</th>
+          <th>Thời gian</th>
+          <th>Người bán</th>
+          <th>Khách hàng</th>
+          <th class="money">Tổng đơn</th>
+          <th class="money">Đã trả / Còn nợ</th>
+          <th>Thanh toán</th>
+          <th>Trạng thái</th>
+        </tr>
+      </thead>
+      <tbody id="order-rows">
+        <tr><td colspan="8" class="text-center py-4 text-muted">Đang tải…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Thẻ trên điện thoại (< 768px) -->
+  <div id="order-cards" class="d-md-none">
+    <div class="text-center py-4 text-muted">Đang tải…</div>
+  </div>
 </main>
+
+<!-- ==================== HỘP CHI TIẾT ĐƠN HÀNG (TOÀN MÀN HÌNH TRÊN ĐIỆN THOẠI) ==================== -->
+<div class="modal fade" id="orderDetailModal" tabindex="-1" aria-labelledby="orderDetailTitle" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-fullscreen-sm-down">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title fw-bold" id="orderDetailTitle">Chi tiết đơn hàng</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+      <div class="modal-body" id="order-detail-body">
+        <div class="text-center py-4 text-muted">Đang tải chi tiết đơn…</div>
+      </div>
+      <div class="modal-footer justify-content-between flex-wrap gap-2" id="order-detail-footer">
+        <button type="button" class="btn btn-outline-secondary ms-auto" data-bs-dismiss="modal">Đóng</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="/js/api.js"></script>
 <script src="/js/layout.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/orders.js"></script>
 </body>
 </html>

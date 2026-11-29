@@ -17,7 +17,7 @@ Mỗi quyết định: bối cảnh → quyết định → lý do. Dùng làm t
 - **Lựa chọn khác đã loại:** B (local chính, cloud chỉ đọc – điện thoại không tạo đơn được); C (đồng bộ 2 chiều offline – xung đột tồn kho, quá phạm vi).
 - **Quyết định:** mysqldump hằng đêm → lưu trên VPS/object storage + PC quán tự tải bản mới nhất. Demo khôi phục khi bảo vệ.
 
-## D04 — Spring Boot + HTML/Bootstrap/JS thuần, 1 ứng dụng duy nhất
+## D04 — Spring Boot + HTML/Bootstrap/JS thuần, 1 ứng dụng duy nhất  (phần frontend được nới ra ở D19)
 - **Lý do:** đúng công nghệ PGNV (Java, HTML/CSS/JS, CSDL quan hệ); GVHD cho phép framework; ít thứ phải học, deploy 1 lần.
 
 ## D05 — Mẫu Excel kê khai: tạm dùng S1a-HKD
@@ -137,6 +137,13 @@ Mỗi quyết định: bối cảnh → quyết định → lý do. Dùng làm t
   - **Khi tra cứu đơn:** use case **“Thu nợ / thu tiền còn lại”** cho đơn còn nợ; bộ lọc “đơn còn nợ”.
 - **Cài đặt (đơn giản để kịp demo):** đơn **nháp chỉ nằm trên màn hình** (giỏ hàng trong trình duyệt). Bấm “Xác nhận” mới gọi `POST /api/orders` → lưu DB + trừ kho; “Huỷ” = xoá giỏ. Không cần đổi CSDL. Nếu sau này cần **lưu nháp** (khách hẹn quay lại) → thêm trạng thái `DRAFT` bằng migration mới.
 - Huỷ đơn **đã hoàn thành** (hoàn kho) chỉ CHỦ được làm (code `OrderService.cancel` đã có).
+
+## D19 — Frontend tự chọn công nghệ, responsive bắt buộc — chốt 29/11/2026
+- **Bối cảnh:** frontend do người khác làm; phiếu giao nhiệm vụ ghi HTML/CSS/JS là “nền tảng”, không cấm framework (GVHD đã đồng ý dùng framework phổ biến).
+- **Quyết định:** người làm frontend **tự chọn** framework / thư viện (React, Vue, Bootstrap, Tailwind…). Backend giữ nguyên REST API.
+- **Ràng buộc giữ nguyên** (để không phải sửa backend): cùng địa chỉ với backend (dev dùng proxy), gửi CSRF token, đăng nhập bằng form + cookie phiên, **build ra file tĩnh chép vào `app/src/main/resources/static`** → vẫn 1 ứng dụng, 1 lần deploy.
+- **Responsive bắt buộc** (N03): dùng trọn luồng chính ở màn hình 360 px; tiêu chí chi tiết: `docs/frontendInstruction.md` mục 6A.
+- **Câu trả lời phản biện:** “Em phát triển thêm giao diện bằng <framework>; nhờ tách REST API, giao diện thay được mà không ảnh hưởng nghiệp vụ.”
 
 ## Ghi chú: giải thích tên đề tài "vật liệu xây dựng"
 > Cửa hàng kinh doanh nhóm vật liệu và thiết bị hoàn thiện công trình: gạch ốp lát, thiết bị vệ sinh, vật tư điện nước, cùng thiết bị gia dụng đi kèm khi khách làm nhà — thực tế thường gọi chung là cửa hàng vật liệu xây dựng – điện nước. Hệ thống quản lý theo nhóm hàng tùy chỉnh, không gắn cứng loại hàng, nên áp dụng cho toàn bộ mặt hàng của cửa hàng.

@@ -2,17 +2,17 @@
 
 > Tài liệu này mô tả **mọi thứ frontend cần biết** để gọi backend: cách đăng nhập, định dạng lỗi, từng API (gửi gì / nhận gì), luồng của từng màn hình.
 > Backend do sinh viên + AI làm; frontend **chỉ cần gọi API**, không cần đọc code Java.
-> Khi API thay đổi, file này được cập nhật trước. Ngày cập nhật: **29/11/2026** (thêm `unpaidOnly`, dữ liệu đơn mẫu).
+> Khi API thay đổi, file này được cập nhật trước. Ngày cập nhật: **29/11/2026** (thêm `unpaidOnly`, dữ liệu đơn mẫu; **frontend được tự chọn công nghệ – D19; responsive là bắt buộc**).
 
 ---
 
 ## 0. Đọc nhanh (TL;DR)
 
-1. Frontend là **HTML + Bootstrap 5 + JavaScript thuần**, đặt trong `app/src/main/resources/static/`. Không dùng React/Vue (quyết định D04).
-2. Frontend và backend **chạy chung một địa chỉ** (`http://localhost:8080`) → không có vấn đề CORS, cookie đăng nhập tự gửi kèm.
-3. Gọi API bằng các hàm có sẵn trong `static/js/api.js`: `Api.get / post / put / patch / del`. Hàm này **đã tự lo** CSRF token, chuyển về trang đăng nhập khi hết phiên, đổi lỗi thành `Error` có `code`.
-4. Lỗi luôn trả về JSON dạng `{ "code": "...", "message": "...", "details": ... }` → hiển thị `message` cho người dùng, xử lý riêng theo `code` khi cần.
-5. Người dùng là **người lớn tuổi**: chữ to, nút to, ít bước, tiếng Việt, dùng được trên **điện thoại**.
+1. **Công nghệ frontend: tự chọn** (HTML/JS thuần, React, Vue, Svelte… + Bootstrap, Tailwind, MUI… đều được – quyết định D19). Chỉ cần tuân thủ **3 ràng buộc ở mục 1A**: chạy chung địa chỉ với backend, gửi CSRF token, build ra file tĩnh để đóng gói chung.
+2. Bản khởi đầu có sẵn (HTML + Bootstrap 5 + JS thuần) trong `app/src/main/resources/static/` – có thể dùng tiếp hoặc thay hẳn.
+3. Lỗi luôn trả về JSON dạng `{ "code": "...", "message": "...", "details": ... }` → hiển thị `message` cho người dùng, xử lý riêng theo `code` khi cần.
+4. **Responsive là BẮT BUỘC** (mục 6A): cả nhà đều bán hàng trên **điện thoại** khi đi giao hàng.
+5. Người dùng là **người lớn tuổi**: chữ to, nút to, ít bước, tiếng Việt.
 6. Đọc mục 7 trước khi làm: **một số API sẽ thay đổi sau buổi demo** (phân quyền theo vai trò – D15).
 
 ---
@@ -31,7 +31,49 @@ $env:DB_PASSWORD="mat-khau-root-mysql"
 
 ---
 
-## 2. Cấu trúc file frontend
+## 1A. Chọn công nghệ frontend – 3 ràng buộc bắt buộc (D19)
+
+Được tự chọn framework / thư viện. Dù chọn gì, phải giữ 3 điều sau (backend đang thiết kế theo chúng):
+
+**(1) Chạy CÙNG ĐỊA CHỈ (same-origin) với backend.**
+Đăng nhập dùng **cookie phiên** (`JSESSIONID`, `remember-me`) – trình duyệt chỉ tự gửi cookie khi frontend và API cùng địa chỉ.
+- **Khi phát triển** (dev server của Vite / Vue CLI / Next… chạy cổng khác, ví dụ 5173): cấu hình **proxy** chuyển `/api`, `/login`, `/logout` sang `http://localhost:8080`. Ví dụ Vite:
+  ```js
+  // vite.config.js
+  export default {
+    server: {
+      proxy: {
+        '/api':    'http://localhost:8080',
+        '/login':  'http://localhost:8080',
+        '/logout': 'http://localhost:8080',
+      },
+    },
+  };
+  ```
+- **Khi bàn giao / triển khai:** `npm run build` → chép thư mục kết quả (`dist/`) vào `app/src/main/resources/static/` (hoặc cấu hình `build.outDir` trỏ thẳng vào đó). Spring Boot phục vụ luôn → **1 ứng dụng, 1 lần deploy** (D02, D04).
+- **Không** deploy frontend ở domain riêng: khi đó cần mở CORS + đổi cookie sang `SameSite=None; Secure` ở backend. Nếu thật sự cần → báo backend trước.
+- Ứng dụng 1 trang (SPA) có router phía client (`/ban-hang`, `/kho`…): báo backend để thêm cấu hình trả `index.html` cho các đường dẫn đó (hiện backend chỉ phục vụ file tĩnh có thật). Dùng hash router (`/#/kho`) thì không cần.
+
+**(2) Gửi CSRF token** với mọi yêu cầu `POST / PUT / PATCH / DELETE`:
+- Gọi `GET /api/csrf` → `{ "headerName": "X-CSRF-TOKEN", "parameterName": "_csrf", "token": "..." }`.
+- Gửi kèm header `X-CSRF-TOKEN: <token>` (JSON API) hoặc trường `_csrf` (form đăng nhập). Gặp 403 không có `code` → lấy lại token rồi thử lại 1 lần.
+- Logic mẫu đầy đủ (CSRF, 401 → về trang đăng nhập, hỏi PIN) có trong `static/js/api.js` – có thể chép sang framework.
+
+**(3) Đăng nhập là FORM, không phải JSON:**
+```js
+// Ví dụ đăng nhập từ SPA bằng fetch
+const t = await (await fetch('/api/csrf')).json();
+const body = new URLSearchParams({ username, password, 'remember-me': 'on', [t.parameterName]: t.token });
+const res = await fetch('/login', { method: 'POST', body });   // Spring trả redirect, fetch tự đi theo
+const ok = !res.url.includes('error');                          // sai mật khẩu -> URL kết thúc bằng ?error
+```
+Sau khi đăng nhập, mọi API khác dùng JSON bình thường; kiểm tra người đang đăng nhập bằng `GET /api/me`. Gặp **401** → chuyển về màn hình đăng nhập.
+
+> Gợi ý khi bảo vệ: “Em dùng <framework> để phát triển thêm giao diện; backend giữ REST API độc lập nên giao diện thay được mà không sửa nghiệp vụ.”
+
+---
+
+## 2. Cấu trúc file frontend (bản khởi đầu HTML/JS – dùng tiếp hoặc thay hẳn)
 
 | File | Trạng thái | Ghi chú |
 |---|---|---|
@@ -342,14 +384,39 @@ Chi tiết cần làm:
 
 ---
 
-## 6. Nguyên tắc giao diện (yêu cầu N01, N03)
+## 6. Nguyên tắc giao diện (yêu cầu N01)
 - Người dùng chính là **bố mẹ đã lớn tuổi**; quán từng bỏ phần mềm Sapo vì quá phức tạp → **càng ít bước càng tốt**.
 - Chữ ≥ 18px, nút cao ≥ 44px, màu tương phản rõ; dùng chữ thay vì chỉ dùng biểu tượng.
 - Tiếng Việt có dấu ở mọi chỗ; tiền luôn có dấu chấm nghìn và chữ "đ".
 - Thao tác nguy hiểm (huỷ đơn, ngừng kinh doanh) luôn hỏi lại.
-- Kiểm tra trên điện thoại (Chrome → F12 → biểu tượng điện thoại) – cả nhà đều dùng điện thoại khi đi giao hàng.
-- Không dùng thư viện nặng; chỉ Bootstrap (+ Chart.js nếu cần biểu đồ), lấy qua CDN.
+- Thư viện tự chọn, nhưng ưu tiên **nhẹ** (mạng 4G khi đi giao hàng); biểu đồ có thể dùng Chart.js, ECharts…
 - Comment code chi tiết bằng tiếng Việt (quy ước của dự án – xem `AGENTS.md`).
+
+## 6A. Responsive – BẮT BUỘC (yêu cầu N03)
+Cả 3 người đều đi giao hàng và dùng **điện thoại** để xem tồn kho, lập đơn, thu nợ. Mọi màn hình phải dùng được trên điện thoại **không cần phóng to / kéo ngang**.
+
+**Kích thước phải kiểm tra:**
+| Thiết bị | Chiều rộng | Ghi chú |
+|---|---|---|
+| Điện thoại nhỏ | **360 px** | Mức tối thiểu phải đạt |
+| Điện thoại lớn | 414 px | |
+| Máy tính bảng | 768 px | |
+| PC ở quán | ≥ 1280 px | Màn hình chính khi bán tại quầy |
+
+**Quy tắc:**
+- Có thẻ `<meta name="viewport" content="width=device-width, initial-scale=1">`.
+- Thiết kế **mobile-first** (viết cho màn hình nhỏ trước, mở rộng bằng breakpoint). Dùng lưới / flex của framework CSS (Bootstrap `col-12 col-md-6`, Tailwind `md:` …).
+- **Không có thanh cuộn ngang** ở 360 px. Bảng nhiều cột (sản phẩm, đơn hàng) → trên điện thoại chuyển thành **thẻ (card)** mỗi dòng một thẻ, hoặc ẩn cột phụ (mã SP, nhà phân phối, giá nhập).
+- Nút bấm / ô nhập cao ≥ 44 px, cách nhau ≥ 8 px (ngón tay, không phải chuột). Không dựa vào hover.
+- Menu: thanh ngang trên PC → nút ☰ thu gọn (hoặc thanh tab dưới đáy) trên điện thoại.
+- **Màn hình bán hàng trên điện thoại:** ô tìm sản phẩm trên cùng → danh sách giỏ hàng → **thanh cố định ở đáy** hiện *Tổng tiền* + nút **Xác nhận** to; hộp thanh toán hiện toàn màn hình.
+- Ô nhập số dùng `inputmode="numeric"` (bàn phím số), số tiền hiển thị có dấu chấm nghìn.
+- Hộp thoại (modal) trên điện thoại hiện **toàn màn hình**.
+- Biểu đồ báo cáo tự co theo chiều rộng; bảng số liệu bên dưới cuộn dọc.
+
+**Cách kiểm tra:** Chrome → F12 → biểu tượng điện thoại (Toggle device toolbar) → chọn 360 px, 414 px, 768 px; và mở thử trên điện thoại thật qua Wi-Fi cùng mạng (`http://<IP máy tính>:8080`, xem IP bằng `ipconfig`).
+
+**Tiêu chí nghiệm thu cho mỗi màn hình:** ở 360 px thực hiện trọn được luồng chính (ví dụ bán hàng: tìm → thêm 2 món → sửa số lượng → xác nhận → thanh toán) mà **không phóng to, không kéo ngang, không bấm nhầm nút**.
 
 ---
 

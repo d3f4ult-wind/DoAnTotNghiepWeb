@@ -1,11 +1,243 @@
-/* Giao diện cho người lớn tuổi: chữ to, nút lớn, tương phản rõ (N01). */
-html { font-size: 18px; }
-body { background: #f5f6f8; }
-.navbar-brand { font-weight: 700; }
-.navbar .nav-link { font-size: 1.05rem; padding: .6rem .9rem; }
-.btn { min-height: 44px; }
-.table td, .table th { vertical-align: middle; }
-.money { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.badge-stock { font-size: .85rem; }
-.page-title { font-size: 1.5rem; font-weight: 700; margin: 1rem 0; }
-.todo-box { border: 2px dashed #adb5bd; border-radius: .5rem; padding: 1.5rem; color: #6c757d; background: #fff; }
+/* ============================================================================
+ * FILE: static/css/app.css
+ * MÔ TẢ: Stylesheet dùng chung cho toàn bộ giao diện quản lý bán hàng & tồn kho.
+ * NGUYÊN TẮC (N01 & N03 trong docs/frontendInstruction.md):
+ *   - Người dùng là bố mẹ lớn tuổi: chữ cơ bản 18px, tương phản rõ, nút cao >= 44px.
+ *   - Mobile-first, không có thanh cuộn ngang ở chiều rộng 360px.
+ *   - Các ô/nút cách nhau tối thiểu 8px để không bấm nhầm bằng ngón tay.
+ * ============================================================================ */
+
+/* Nền chữ cơ bản 18px và chống tràn ngang tuyệt đối trên điện thoại nhỏ (360px) */
+html {
+  font-size: 18px;
+}
+
+body {
+  background: #f5f6f8;
+  color: #212529;
+  overflow-x: hidden;
+}
+
+/* Thanh điều hướng dùng chung */
+.navbar-brand {
+  font-weight: 700;
+  font-size: 1.2rem;
+}
+
+.navbar .nav-link {
+  font-size: 1.05rem;
+  padding: .6rem .9rem;
+}
+
+/* Nút bấm và ô nhập liệu luôn cao >= 44px cho thao tác cảm ứng trên điện thoại */
+.btn {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+}
+
+.form-control,
+.form-select {
+  min-height: 44px;
+}
+
+/* Đảm bảo nút trong nhóm (input-group) giữ đúng chiều cao và dễ bấm */
+.input-group .btn {
+  min-width: 44px;
+}
+
+/* Bảng số liệu: căn giữa theo chiều dọc, cột tiền căn phải thẳng hàng */
+.table td,
+.table th {
+  vertical-align: middle;
+}
+
+.money {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.badge-stock {
+  font-size: .85rem;
+  font-weight: 600;
+}
+
+.page-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin: .75rem 0 1rem;
+}
+
+.todo-box {
+  border: 2px dashed #adb5bd;
+  border-radius: .5rem;
+  padding: 1.25rem;
+  color: #495057;
+  background: #fff;
+}
+
+/* Hộp thông báo nổi (toast) góc trên phải, đủ rộng nhưng không tràn ở 360px */
+.toast-container-app {
+  position: fixed;
+  top: 72px;
+  right: 12px;
+  left: 12px;
+  z-index: 1090;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.toast-container-app .toast {
+  pointer-events: auto;
+  width: 100%;
+  max-width: 420px;
+  font-size: 1rem;
+}
+
+/* Danh sách kết quả tìm kiếm sản phẩm (bán hàng, nhập hàng, kiểm kê) */
+.search-result-item {
+  cursor: pointer;
+  border: 1px solid #dee2e6;
+  border-radius: .5rem;
+  background: #fff;
+  padding: .75rem;
+  transition: background-color .12s ease, border-color .12s ease;
+}
+
+.search-result-item:active,
+.search-result-item:focus-visible {
+  background-color: #e9f2ff;
+  border-color: #0d6efd;
+  outline: none;
+}
+
+/* Sản phẩm hết hàng vẫn cho bấm nhưng tô đỏ cảnh báo rõ ràng (mục 5.1) */
+.search-result-item.stock-out {
+  border-color: #dc3545;
+  background-color: #fff5f5;
+}
+
+.search-result-item.stock-low {
+  border-color: #ffc107;
+  background-color: #fffdf0;
+}
+
+/* Thẻ hiển thị từng dòng dữ liệu trên điện thoại thay cho bảng nhiều cột */
+.mobile-card {
+  background: #fff;
+  border: 1px solid #dee2e6;
+  border-radius: .5rem;
+  padding: .85rem;
+}
+
+.mobile-card + .mobile-card {
+  margin-top: .65rem;
+}
+
+.mobile-card.row-out {
+  border-left: 5px solid #dc3545;
+  background-color: #fff5f5;
+}
+
+.mobile-card.row-low {
+  border-left: 5px solid #ffc107;
+  background-color: #fffdf0;
+}
+
+.mobile-card.order-cancelled,
+tr.order-cancelled {
+  opacity: .65;
+  background-color: #f1f3f5;
+}
+
+.order-cancelled .cancel-strike {
+  text-decoration: line-through;
+}
+
+/* Nút chọn nhanh số lượng +/- trong giỏ hàng */
+.qty-control {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.qty-control input {
+  width: 78px;
+  text-align: center;
+  padding-left: .25rem;
+  padding-right: .25rem;
+}
+
+/* Thanh xác nhận cố định dưới đáy màn hình điện thoại cho trang Bán hàng (mục 6A) */
+.mobile-sticky-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1030;
+  background: #fff;
+  border-top: 2px solid #dee2e6;
+  box-shadow: 0 -4px 12px rgba(0, 0, 0, .08);
+  padding: .65rem .75rem;
+}
+
+/* Chừa khoảng trống ở đáy trang Bán hàng trên điện thoại để thanh cố định không che nội dung */
+body.has-mobile-sticky-bar {
+  padding-bottom: 108px;
+}
+
+@media (min-width: 992px) {
+  body.has-mobile-sticky-bar {
+    padding-bottom: 1.5rem;
+  }
+}
+
+/* Tab cuộn mượt, không vỡ dòng trên điện thoại 360px */
+.nav-tabs-responsive {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
+.nav-tabs-responsive .nav-link {
+  white-space: nowrap;
+  min-height: 46px;
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  font-weight: 600;
+}
+
+/* Khung biểu đồ báo cáo tự co giãn theo chiều rộng màn hình (mục 6A) */
+.chart-box {
+  position: relative;
+  width: 100%;
+  height: 300px;
+}
+
+@media (max-width: 575.98px) {
+  .chart-box {
+    height: 240px;
+  }
+  .page-title {
+    font-size: 1.35rem;
+  }
+}
+
+/* Dòng bảng bấm được */
+.clickable-row {
+  cursor: pointer;
+}
+
+/* Đánh dấu cột/ô nhạy cảm (giá nhập, nút huỷ đơn...) để dễ ẩn khi làm phân quyền D15 */
+.owner-only-col,
+.owner-only-action {
+  /* Hiện bình thường ở giai đoạn demo; sau D15 chỉ cần ẩn khi role !== 'OWNER' */
+}

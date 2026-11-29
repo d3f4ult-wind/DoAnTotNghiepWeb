@@ -44,7 +44,7 @@ E:\DoAnTotNghiepWeb\
 │
 ├── docs\                      ← TÀI LIỆU (phục vụ báo cáo đồ án)
 │   ├── requirements.md        ← Yêu cầu chức năng F01–F18, phi chức năng N01–N06, ghi rõ nguồn (khách / phiếu / SV đề xuất)
-│   ├── decisions.md           ← Các quyết định thiết kế D01–D18 + lý do (dùng để trả lời phản biện)
+│   ├── decisions.md           ← Các quyết định thiết kế D01–D19 + lý do (dùng để trả lời phản biện)
 │   ├── frontendInstruction.md ← DÀNH CHO NGƯỜI LÀM FRONTEND: mô tả mọi API, luồng màn hình, quy ước giao diện
 │   ├── design\                ← TẤT CẢ BIỂU ĐỒ + đặc tả thiết kế
 │   │   ├── usecase.drawio     ← Use Case do SV vẽ (draw.io, 5 trang) – BẢN CHÍNH
@@ -126,7 +126,7 @@ Ngoài ra có **DTO** (`...Dtos.java`, viết bằng `record`): định nghĩa d
 | `application-demo.yml` | Cấu hình chế độ **demo**: dùng CSDL riêng `qlbh_demo` + nạp dữ liệu giả lập |
 | `db\migration\V1__init_schema.sql` | Tạo toàn bộ bảng CSDL. **Flyway** tự chạy khi khởi động. Muốn đổi bảng → thêm file `V2__...sql`, không sửa V1 |
 | `db\demo\V900__demo_data.sql`, `V901__demo_orders.sql` | Dữ liệu giả lập (sản phẩm; đơn bán 60 ngày), **chỉ nạp ở chế độ demo**, không bao giờ vào CSDL thật của cửa hàng |
-| `static\` | **FRONTEND** – HTML + Bootstrap + JavaScript thuần, Spring Boot phục vụ trực tiếp |
+| `static\` | **FRONTEND** – bản khởi đầu HTML + Bootstrap + JS thuần; người làm frontend được thay bằng framework tuỳ chọn, build ra file tĩnh đặt vào đây (D19). Bắt buộc responsive |
 | `static\login.html` | Trang đăng nhập ✅ |
 | `static\products.html` | Danh sách sản phẩm, tìm kiếm, hiển thị còn / sắp hết / hết hàng ✅ (trang mẫu để làm các trang khác) |
 | `static\index.html` | Màn hình **bán hàng** (trang chủ) – ⬜ chưa làm |

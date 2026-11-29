@@ -13,7 +13,7 @@
 |---|---|
 | Backend | Java 17+, Spring Boot 3.5, Spring Data JPA, Spring Security, Flyway, Lombok, Maven |
 | CSDL | MySQL 8 |
-| Frontend | HTML + Bootstrap 5 + JavaScript thuần (gọi REST API), đặt trong `src/main/resources/static` – không dùng React/Vue |
+| Frontend | **Tự chọn** (D19) – bản khởi đầu: HTML + Bootstrap 5 + JS thuần trong `src/main/resources/static`. Bắt buộc: same-origin, CSRF, build ra file tĩnh vào `static/`, **responsive** (xem `docs/frontendInstruction.md`) |
 | Xuất Excel | Apache POI |
 | Sơ đồ | PlantUML (`docs/design/*.puml`) |
 | Triển khai | 1 VPS, Docker Compose (app + MySQL + Caddy HTTPS + job backup mysqldump hằng đêm) |

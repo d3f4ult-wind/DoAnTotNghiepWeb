@@ -1,4 +1,13 @@
 <!DOCTYPE html>
+<!--
+  FILE: static/reports.html
+  MÀN HÌNH: Báo cáo doanh thu (mục 4.2, 4.9, 5.4 & 6A trong docs/frontendInstruction.md).
+  CHỨC NĂNG:
+    - Chọn kỳ nhanh: Hôm nay / Tuần này / Tháng này / Tuỳ chọn + gộp theo Ngày / Tuần / Tháng.
+    - Bảo vệ bằng PIN chủ cửa hàng qua Api.withOwnerPin (bọc trong Ui.runWithOwnerPin để dễ đổi sau D15).
+    - Hiển thị biểu đồ cột (Chart.js tự co giãn trên điện thoại) + bảng số liệu + dòng tổng.
+    - Các báo cáo giai đoạn 2 (Bán chạy, Bán chậm, Lợi nhuận gộp, Xuất Excel S1a): hiện "Đang phát triển".
+-->
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
@@ -9,16 +18,163 @@
 </head>
 <body>
 <nav id="app-nav" data-active="reports"></nav>
-<main class="container-fluid py-2">
-  <h1 class="page-title">Báo cáo</h1>
-  <div class="todo-box"><b>TODO (tuần 4–5) – báo cáo (cần PIN chủ, dùng Api.withOwnerPin):</b>
-    <ul class="mb-0">
-      <li>Doanh thu ngày/tuần/tháng: GET /api/reports/revenue?from=&amp;to=&amp;groupBy=DAY|WEEK|MONTH (F11 – backend đã có).</li>
-      <li>Bán chạy, bán chậm, lợi nhuận gộp, xuất Excel S1a (F13–F16 – giai đoạn 2).</li>
-    </ul></div>
+
+<main class="container-fluid py-2 pb-4">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <h1 class="page-title mb-2">Báo cáo doanh thu</h1>
+    <!-- Nút khoá báo cáo ngay khi chủ quán rời máy (mục 4.2 – tạm thời trước D15) -->
+    <button type="button" class="btn btn-outline-secondary d-none mb-2" id="btn-lock-owner">
+      Khoá báo cáo (PIN)
+    </button>
+  </div>
+
+  <!-- Bộ chọn kỳ và kiểu gộp -->
+  <div class="card shadow-sm mb-3">
+    <div class="card-body">
+      <!-- Nút chọn kỳ nhanh (mục 5.4) -->
+      <div class="mb-3">
+        <div class="small text-muted fw-semibold mb-1">Chọn nhanh khoảng thời gian:</div>
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" class="btn btn-outline-primary" data-preset="today">Hôm nay</button>
+          <button type="button" class="btn btn-outline-primary" data-preset="week">Tuần này</button>
+          <button type="button" class="btn btn-outline-primary active" data-preset="month">Tháng này</button>
+          <button type="button" class="btn btn-outline-primary" data-preset="custom">Tuỳ chọn</button>
+        </div>
+      </div>
+
+      <form id="report-filter-form" class="row g-2 align-items-end">
+        <div class="col-6 col-md-3">
+          <label class="form-label fw-semibold mb-1" for="rep-from">Từ ngày</label>
+          <input type="date" class="form-control" id="rep-from" required>
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label fw-semibold mb-1" for="rep-to">Đến ngày</label>
+          <input type="date" class="form-control" id="rep-to" required>
+        </div>
+        <div class="col-12 col-sm-6 col-md-3">
+          <label class="form-label fw-semibold mb-1" for="rep-group">Gộp theo</label>
+          <select class="form-select" id="rep-group">
+            <option value="DAY">Theo ngày</option>
+            <option value="WEEK">Theo tuần (từ Thứ Hai)</option>
+            <option value="MONTH">Theo tháng</option>
+          </select>
+        </div>
+        <div class="col-12 col-sm-6 col-md-3">
+          <button type="submit" class="btn btn-primary w-100 fw-bold" id="btn-view-report">
+            Xem báo cáo
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Khối hiện khi chưa nhập PIN chủ (hoặc người dùng bấm Huỷ hộp PIN) -->
+  <div id="rep-locked-box" class="card shadow-sm mb-3 d-none">
+    <div class="card-body text-center py-4">
+      <h2 class="h5 fw-bold mb-2">Báo cáo được bảo vệ bằng PIN chủ cửa hàng</h2>
+      <p class="text-muted mb-3" id="rep-locked-msg">
+        Vui lòng nhập mã PIN chủ cửa hàng để xem doanh thu (chế độ demo: <strong>1234</strong>).
+      </p>
+      <button type="button" class="btn btn-primary btn-lg fw-bold px-4" id="btn-unlock-retry">
+        Nhập PIN xem báo cáo
+      </button>
+    </div>
+  </div>
+
+  <!-- Kết quả báo cáo doanh thu -->
+  <div id="rep-content" class="d-none">
+    <!-- 2 thẻ tổng hợp lớn -->
+    <div class="row g-3 mb-3">
+      <div class="col-12 col-sm-6">
+        <div class="card shadow-sm border-primary">
+          <div class="card-body">
+            <div class="small text-muted">Tổng doanh thu (đơn hoàn thành)</div>
+            <div class="display-6 fw-bold text-primary" id="rep-total-revenue">0 đ</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-12 col-sm-6">
+        <div class="card shadow-sm">
+          <div class="card-body">
+            <div class="small text-muted">Tổng số đơn hoàn thành</div>
+            <div class="display-6 fw-bold" id="rep-total-orders">0 đơn</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Biểu đồ cột (Chart.js tự co giãn theo chiều rộng màn hình – mục 6A) -->
+    <div class="card shadow-sm mb-3" id="rep-chart-card">
+      <div class="card-body">
+        <h2 class="h5 fw-bold mb-3">Biểu đồ doanh thu</h2>
+        <div class="chart-box">
+          <canvas id="revenueChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bảng số liệu + dòng tổng (mục 5.4) -->
+    <div class="card shadow-sm mb-4">
+      <div class="card-body">
+        <h2 class="h5 fw-bold mb-3">Bảng chi tiết doanh thu</h2>
+        <div class="table-responsive">
+          <table class="table table-hover mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Kỳ</th>
+                <th class="money">Số đơn</th>
+                <th class="money">Doanh thu</th>
+              </tr>
+            </thead>
+            <tbody id="rep-rows"></tbody>
+            <tfoot class="table-light fw-bold" id="rep-foot"></tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Các báo cáo giai đoạn 2: tạm hiện "Đang phát triển" theo đúng mục 4.9 & 5.4 -->
+  <section class="mt-4">
+    <h2 class="h5 fw-bold mb-2">Các báo cáo khác (Giai đoạn 2)</h2>
+    <div class="row g-2">
+      <div class="col-12 col-sm-6 col-lg-3">
+        <div class="todo-box h-100">
+          <div class="fw-bold mb-1">Hàng bán chạy</div>
+          <div class="small text-muted mb-2">Top sản phẩm bán chạy nhất theo kỳ.</div>
+          <span class="badge bg-secondary">Đang phát triển</span>
+        </div>
+      </div>
+      <div class="col-12 col-sm-6 col-lg-3">
+        <div class="todo-box h-100">
+          <div class="fw-bold mb-1">Hàng bán chậm (30 ngày)</div>
+          <div class="small text-muted mb-2">Các mặt hàng tồn lâu chưa phát sinh bán.</div>
+          <span class="badge bg-secondary">Đang phát triển</span>
+        </div>
+      </div>
+      <div class="col-12 col-sm-6 col-lg-3">
+        <div class="todo-box h-100">
+          <div class="fw-bold mb-1">Lợi nhuận gộp</div>
+          <div class="small text-muted mb-2">Doanh thu trừ giá vốn hàng bán.</div>
+          <span class="badge bg-secondary">Đang phát triển</span>
+        </div>
+      </div>
+      <div class="col-12 col-sm-6 col-lg-3">
+        <div class="todo-box h-100">
+          <div class="fw-bold mb-1">Xuất Excel sổ doanh thu</div>
+          <div class="small text-muted mb-2">Xuất file Excel theo mẫu S1a-HKD.</div>
+          <span class="badge bg-secondary">Đang phát triển</span>
+        </div>
+      </div>
+    </div>
+  </section>
 </main>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script src="/js/api.js"></script>
 <script src="/js/layout.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/reports.js"></script>
 </body>
 </html>

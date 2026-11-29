@@ -6,7 +6,7 @@
 
 ## Tuần 1 (16–22/11) — Khởi tạo & thiết kế nền
 - [x] Khởi tạo thư mục đồ án + AGENTS.md, PLAN.md, docs/
-- [ ] `git init`, tạo repo GitHub (private)
+- [ ] `git init`, tạo repo GitHub (private) – **chưa làm, ưu tiên ngay**
 - [x] Use Case diagram (`docs/design/usecase.puml`)
 - [x] ERD + đặc tả bảng (`docs/design/erd.puml`, `docs/design/database.md`)
 - [x] Khung code Spring Boot trong `app/` (entity, repo, service, controller, Flyway, frontend khung, dữ liệu demo)
@@ -29,7 +29,7 @@
 - [ ] Báo cáo Ch.3 Phân tích thiết kế
 
 ## ⭐ Demo cho GVHD (tuần 30/11–6/12) — ưu tiên cao nhất
-- [ ] Build & chạy được bản demo (`.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=demo"`)
+- [x] Build & chạy được bản demo (`.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=demo"`) – 29/11: 7/7 test đạt, app chạy trên Java 25 + MySQL 8, API mục 5 huongdanchaytest chạy được
 - [x] Backend bán hàng cho demo: xác nhận đơn + thanh toán, huỷ, thu nợ, lọc đơn còn nợ (`unpaidOnly`)
 - [x] Dữ liệu demo: ~145 đơn bán 60 ngày (V901), đã chạy thử trên MariaDB – tồn khớp sổ kho
 - [x] Toàn bộ backend comment chi tiết theo phong cách B + C (AGENTS.md quy tắc 9)
@@ -76,3 +76,4 @@
 - 2026-11-29 (tối) — Thảo luận Use Case của SV. Chốt: D15 phân quyền ADMIN/CHỦ(bố, mẹ, con gái)/NHÂN VIÊN + đổi người bằng PIN (thay D01, làm sau demo); D16 gác biến thể; D17 bỏ “hàng đầy”, nhập hàng thuộc module Kho; D18 đơn nháp trên màn hình → xác nhận kèm thanh toán / huỷ. Cập nhật requirements.md. Tiếp theo: làm màn hình bán hàng cho demo.
 - 2026-11-29 (tối, tiếp) — Phân công: SV + AI làm backend/CSDL, người khác làm frontend theo docs/frontendInstruction.md (mới). Viết docs/design/FixUseCase.md hướng dẫn sửa Use Case. Tiếp theo: chốt phong cách comment rồi code backend cho demo.
 - 2026-11-29 (khuya) — Chốt phong cách comment B + C (ưu tiên B, không thẻ HTML). Viết lại toàn bộ 55 file Java theo phong cách mới; sửa ranh giới module (D13); thêm bộ lọc đơn còn nợ; thêm V901 đơn mẫu 60 ngày (đã chạy thử SQL trên MariaDB: 145 đơn, tồn = tổng sổ kho, doanh thu ~72tr/tháng hợp hộ < 1 tỷ). Java mới kiểm tra cú pháp, CHƯA compile – cần SV chạy `.\mvnw.cmd test` và `spring-boot:run` demo.
+- 2026-11-29 (23h) — SV chạy thử: `mvnw test` 7/7 đạt; app demo khởi động OK; kiểm tra sơ các API ở huongdanchaytest.md mục 5 – chạy được (chưa kiểm kỹ logic). Ghi chú: máy dev dùng JDK 25 (JAVA_HOME = C:\Program Files\Java\jdk-25.0.5.1); console PowerShell cần `[Console]::OutputEncoding = [Text.Encoding]::UTF8` để log hiện đúng tiếng Việt. Tiếp theo: git + GitHub, giao frontendInstruction cho người làm frontend.
