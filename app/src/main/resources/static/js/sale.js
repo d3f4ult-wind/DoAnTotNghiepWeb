@@ -1,33 +1,33 @@
 /**
  * FILE: static/js/sale.js
- * THUỘC MODULE: Bán hàng (màn hình index.html).
+ * THUỘC MODULE: Bán hàng POS (màn hình index.html).
  * AI GỌI NÓ: static/index.html.
  *
- * CÔNG DỤNG:
- * - Tìm kiếm sản phẩm nhanh theo tên hoặc mã (GET /api/products?q=&categoryId=), hiện tồn kho & badge ngay lập tức.
- * - Quản lý giỏ hàng (đơn nháp) trên trình duyệt, lưu tạm vào localStorage để tải lại trang không mất đơn.
- * - Tính tổng tiền, giảm giá, kiểm tra trạng thái thanh toán (Trả đủ / Đặt cọc – còn nợ / Nợ toàn bộ).
- * - Gửi POST /api/orders khi bấm xác nhận; xử lý 409 INSUFFICIENT_STOCK để cho phép "Quay lại sửa đơn" hoặc "Vẫn bán".
+ * CÔNG DỤNG (cập nhật D15 – mục 4.7, 5.1 & mục 7 #2):
+ * - Tìm kiếm sản phẩm nhanh theo tên/mã & lọc theo dải nút nhóm hàng (GET /api/products).
+ * - Quản lý giỏ hàng (đơn nháp trên máy, lưu tạm localStorage).
+ * - KHÔNG gửi sellerId trong POST /api/orders vì backend tự lấy người đang đăng nhập.
+ * - Xử lý 409 INSUFFICIENT_STOCK: hiện bảng Sản phẩm – Cần – Còn và cho phép "Vẫn bán" (allowNegativeStock: true).
  */
 (() => {
-  // Khóa lưu giỏ hàng nháp trên trình duyệt (chỉ nằm ở máy người bán, chưa gửi lên server)
   const DRAFT_KEY = 'qlbh_sale_draft_v1';
 
-  // Trạng thái trong bộ nhớ của trang bán hàng
-  let searchResults = [];     // Danh sách sản phẩm trả về từ API tìm kiếm gần nhất
-  let cart = [];              // Mảng các món trong giỏ: { productId, code, name, unit, listPrice, unitPrice, quantity, stockQty, stockStatus }
-  let pendingOrderPayload = null; // Lưu tạm body đơn hàng nếu gặp 409 INSUFFICIENT_STOCK để gửi lại với allowNegativeStock: true
-  let searchTimer = null;     // Bộ đếm debounce 250ms khi gõ ô tìm kiếm
+  let currentMe = null;
+  let selectedCatId = '';
+  let searchResults = [];
+  let cart = [];
+  let pendingOrderPayload = null;
+  let searchTimer = null;
 
-  // Tham chiếu các phần tử HTML dùng nhiều lần
+  // Tham chiếu DOM
   const elSearchQ = document.getElementById('sale-search-q');
-  const elSearchCat = document.getElementById('sale-search-cat');
+  const elCatChips = document.getElementById('sale-cat-chips');
   const elSearchStatus = document.getElementById('sale-search-status');
   const elSearchResults = document.getElementById('sale-search-results');
 
+  const elCurrentSeller = document.getElementById('sale-current-seller');
   const elCartItems = document.getElementById('cart-items');
   const elCartCountBadge = document.getElementById('cart-count-badge');
-  const elSeller = document.getElementById('sale-seller');
   const elDiscount = document.getElementById('sale-discount');
   const elDiscountPreview = document.getElementById('sale-discount-preview');
   const elCustomerName = document.getElementById('sale-customer-name');
@@ -40,8 +40,7 @@
   const elMobileBarTotal = document.getElementById('mobile-bar-total');
   const elSuccessBanner = document.getElementById('order-success-banner');
 
-  const paymentModalEl = document.getElementById('paymentModal');
-  const paymentModal = new bootstrap.Modal(paymentModalEl);
+  const paymentModal = new bootstrap.Modal(document.getElementById('paymentModal'));
   const elPayTotal = document.getElementById('pay-modal-total');
   const elPayMeta = document.getElementById('pay-modal-meta');
   const elPayPaid = document.getElementById('pay-paid-amount');
@@ -50,55 +49,37 @@
   const elPayStatusBox = document.getElementById('pay-status-box');
   const elBtnSubmitOrder = document.getElementById('btn-submit-order');
 
-  const shortageModalEl = document.getElementById('shortageModal');
-  const shortageModal = new bootstrap.Modal(shortageModalEl);
+  const shortageModal = new bootstrap.Modal(document.getElementById('shortageModal'));
   const elShortageRows = document.getElementById('shortage-rows');
   const elBtnForceSell = document.getElementById('btn-force-sell');
 
-  /**
-   * Tính tiền của một dòng hàng (làm tròn đến đồng giống backend).
-   * Ví dụ: giá 45.000 đ × 2,5 m² = 112.500 đ.
-   *
-   * @param item món trong giỏ
-   * @return số nguyên VND
-   */
+  /** Tính thành tiền 1 dòng hàng (làm tròn đồng giống backend). */
   function calcLineTotal(item) {
     return Math.round(Number(item.unitPrice || 0) * Number(item.quantity || 0));
   }
 
-  /**
-   * Tính tổng tiền hàng, giảm giá và tổng thanh toán hiện tại của giỏ.
-   * Kết quả chỉ để hiển thị tức thì; khi lưu đơn backend sẽ tự tính lại làm chuẩn.
-   */
+  /** Tính tổng tiền hàng, giảm giá và tổng thanh toán hiện tại của giỏ. */
   function calcTotals() {
-    // reduce(): cộng dồn thành tiền của từng món trong mảng cart bắt đầu từ 0
     const subtotal = cart.reduce((sum, item) => sum + calcLineTotal(item), 0);
     const discount = Ui.parseMoney(elDiscount.value, 0);
     const total = Math.max(0, subtotal - discount);
     return { subtotal, discount, total };
   }
 
-  /**
-   * Lưu giỏ hàng và ghi chú tạm vào localStorage để lỡ F5 trang không bị mất đơn đang làm dở.
-   */
+  /** Lưu tạm giỏ hàng vào localStorage để lỡ F5 trang không mất đơn đang gõ. */
   function saveDraft() {
     try {
-      const data = {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({
         cart,
         discount: Ui.parseMoney(elDiscount.value, 0),
         customerName: elCustomerName.value,
         customerPhone: elCustomerPhone.value,
         note: elNote.value,
-      };
-      localStorage.setItem(DRAFT_KEY, JSON.stringify(data));
-    } catch (_) {
-      // Bỏ qua nếu trình duyệt chặn localStorage (chế độ ẩn danh hạn chế)
-    }
+      }));
+    } catch (_) { /* Bỏ qua nếu trình duyệt hạn chế storage */ }
   }
 
-  /**
-   * Khôi phục giỏ hàng nháp từ localStorage khi vừa mở lại trang.
-   */
+  /** Khôi phục giỏ nháp khi vừa mở lại trang. */
   function restoreDraft() {
     try {
       const raw = localStorage.getItem(DRAFT_KEY);
@@ -114,9 +95,7 @@
     }
   }
 
-  /**
-   * Xoá sạch giỏ hàng nháp sau khi lưu đơn thành công hoặc khi người bán bấm Huỷ đơn.
-   */
+  /** Xoá sạch giỏ hàng nháp. */
   function resetDraft() {
     cart = [];
     elDiscount.value = '0';
@@ -128,92 +107,79 @@
     renderCart();
   }
 
-  /**
-   * Tải danh sách nhóm hàng để đổ vào ô lọc nhóm trên màn hình tìm kiếm.
-   */
+  /** Tải nhóm hàng để dựng dải nút lọc nhanh (chips) trên màn hình bán hàng. */
   async function loadCategories() {
     const cats = await Api.get('/api/categories');
-    elSearchCat.innerHTML = '<option value="">Tất cả nhóm hàng</option>' +
-      cats.map((c) => `<option value="${c.id}">${Ui.esc(c.name)}</option>`).join('');
+    elCatChips.innerHTML = '<button type="button" class="category-chip active" data-cat-id="">Tất cả nhóm</button>' +
+      cats.map((c) => `<button type="button" class="category-chip" data-cat-id="${c.id}">${Ui.esc(c.name)}</button>`).join('');
   }
 
-  /**
-   * Tìm kiếm sản phẩm theo từ khoá và nhóm hàng (GET /api/products).
-   */
+  /** Gọi GET /api/products theo từ khoá và nhóm đang chọn. */
   async function searchProducts() {
-    // Bước 1: Tạo tham số truy vấn URLSearchParams
     const params = new URLSearchParams();
     const q = elSearchQ.value.trim();
-    const categoryId = elSearchCat.value;
     if (q) params.set('q', q);
-    if (categoryId) params.set('categoryId', categoryId);
+    if (selectedCatId) params.set('categoryId', selectedCatId);
 
-    elSearchStatus.textContent = 'Đang tìm sản phẩm…';
+    elSearchStatus.textContent = 'Đang tìm…';
     try {
-      // Bước 2: Gọi API và lưu lại kết quả để khi bấm vào 1 thẻ sẽ lấy đủ thông tin sản phẩm
       searchResults = await Api.get('/api/products' + (params.toString() ? '?' + params : ''));
       renderSearchResults();
     } catch (err) {
-      elSearchStatus.textContent = 'Không tải được danh sách sản phẩm.';
+      elSearchStatus.textContent = 'Lỗi tải sản phẩm';
       Ui.toast(Ui.errorMessage(err), 'danger');
     }
   }
 
-  /**
-   * Vẽ danh sách kết quả tìm kiếm sản phẩm.
-   * Mỗi thẻ hiện rõ: Tên, mã, giá bán, tồn kho và badge Còn / Sắp hết / Hết hàng.
-   * Sản phẩm hết hàng vẫn bấm được nhưng có viền/nền đỏ để người bán nhìn rõ (mục 5.1).
-   */
+  /** Vẽ thẻ sản phẩm tìm được (mỗi thẻ hiện rõ tên, giá, tồn kho & badge Còn / Sắp hết / Hết). */
   function renderSearchResults() {
     if (searchResults.length === 0) {
-      elSearchStatus.textContent = 'Không tìm thấy sản phẩm phù hợp.';
-      elSearchResults.innerHTML = '<div class="text-center text-muted py-3">Thử gõ từ khoá ngắn hơn hoặc đổi nhóm hàng.</div>';
+      elSearchStatus.textContent = '0 sản phẩm';
+      elSearchResults.innerHTML = '<div class="col-12 text-center text-muted py-4">Không tìm thấy sản phẩm phù hợp.</div>';
       return;
     }
 
-    elSearchStatus.textContent = `Tìm thấy ${searchResults.length} sản phẩm. Bấm vào sản phẩm để thêm vào giỏ:`;
+    elSearchStatus.textContent = `${searchResults.length} sản phẩm · Bấm để thêm vào đơn`;
     elSearchResults.innerHTML = searchResults.map((p) => {
       const statusCls = p.stockStatus === 'OUT' ? 'stock-out' : (p.stockStatus === 'LOW' ? 'stock-low' : '');
       const stockTextCls = p.stockStatus === 'OUT' ? 'text-danger fw-bold' : 'text-muted';
+      const inCart = cart.find((c) => c.productId === p.id);
       return `
-        <div class="search-result-item ${statusCls}" role="button" tabindex="0" data-product-id="${p.id}">
-          <div class="d-flex justify-content-between align-items-start gap-2">
-            <div class="min-w-0">
-              <div class="fw-bold">${Ui.esc(p.name)}</div>
-              <div class="small text-muted">
-                ${p.code ? Ui.esc(p.code) + ' · ' : ''}${Ui.esc(p.categoryName)} · ĐVT: ${Ui.esc(p.unit)}
+        <div class="col-12 col-sm-6">
+          <div class="search-result-item h-100 d-flex flex-column justify-content-between ${statusCls}"
+               role="button" tabindex="0" data-product-id="${p.id}">
+            <div>
+              <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                <div class="fw-bold lh-sm">${Ui.esc(p.name)}</div>
+                ${inCart ? `<span class="badge bg-primary rounded-pill flex-shrink-0">×${Api.qty(inCart.quantity)}</span>` : ''}
+              </div>
+              <div class="small text-muted mb-2">
+                ${p.code ? Ui.esc(p.code) + ' · ' : ''}${Ui.esc(p.categoryName)}
               </div>
             </div>
-            <div class="text-end flex-shrink-0">
-              <div class="fw-bold text-primary money">${Api.money(p.salePrice)}</div>
-              <div>${Ui.stockBadge(p.stockStatus)}</div>
+            <div class="pt-2 border-top">
+              <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                <span class="fs-5 fw-bold text-primary money">${Api.money(p.salePrice)}</span>
+                ${Ui.stockBadge(p.stockStatus)}
+              </div>
+              <div class="d-flex justify-content-between align-items-center small">
+                <span class="${stockTextCls}">Tồn: <strong>${Api.qty(p.stockQty)}</strong> ${Ui.esc(p.unit)}</span>
+                <span class="text-success fw-bold"><i class="bi bi-plus-circle-fill me-1"></i>Thêm</span>
+              </div>
             </div>
-          </div>
-          <div class="d-flex justify-content-between align-items-center mt-1 pt-1 border-top">
-            <span class="small ${stockTextCls}">
-              Tồn kho: <strong>${Api.qty(p.stockQty)}</strong> ${Ui.esc(p.unit)}
-            </span>
-            <span class="badge bg-primary-subtle text-primary">+ Thêm vào giỏ</span>
           </div>
         </div>`;
     }).join('');
   }
 
-  /**
-   * Thêm một sản phẩm vào giỏ hàng. Nếu sản phẩm đã có trong giỏ thì tăng số lượng thêm 1.
-   *
-   * @param productId ID của sản phẩm vừa bấm
-   */
+  /** Thêm sản phẩm vào giỏ; nếu đã có trong giỏ thì cộng thêm 1. */
   function addToCart(productId) {
     const product = searchResults.find((p) => p.id === productId);
     if (!product) return;
 
-    // Ẩn thông báo lưu đơn cũ ngay khi người bán bắt đầu lên đơn mới
     elSuccessBanner.classList.add('d-none');
-
     const existing = cart.find((item) => item.productId === product.id);
     if (existing) {
-      // Tăng số lượng thêm 1 và cập nhật tồn kho mới nhất vừa tra được
       existing.quantity = Math.round((Number(existing.quantity) + 1) * 100) / 100;
       existing.stockQty = Number(product.stockQty);
       existing.stockStatus = product.stockStatus;
@@ -232,20 +198,20 @@
     }
 
     renderCart();
+    renderSearchResults();
     saveDraft();
-    Ui.toast(`Đã thêm "${product.name}" vào giỏ`, 'info', 1600);
+    Ui.toast(`Đã thêm "${product.name}"`, 'info', 1400);
   }
 
-  /**
-   * Vẽ lại toàn bộ danh sách giỏ hàng và cập nhật vùng tổng tiền + thanh cố định dưới đáy điện thoại.
-   */
+  /** Vẽ giỏ hàng và cập nhật tổng tiền. */
   function renderCart() {
     elCartCountBadge.textContent = `${cart.length} món`;
 
     if (cart.length === 0) {
       elCartItems.innerHTML = `
-        <div class="text-center text-muted py-4 border rounded bg-light">
-          Chưa có món nào trong giỏ. Hãy bấm vào sản phẩm để thêm.
+        <div class="text-center text-muted py-4 border rounded-3 bg-light">
+          <i class="bi bi-cart3 fs-2 d-block mb-1 opacity-50"></i>
+          Chưa có món nào. Bấm vào sản phẩm để thêm vào đơn.
         </div>`;
     } else {
       elCartItems.innerHTML = cart.map((item, idx) => {
@@ -253,41 +219,37 @@
         const overStock = item.stockQty !== undefined && Number(item.quantity) > Number(item.stockQty);
         const priceChanged = Number(item.unitPrice) !== Number(item.listPrice);
         return `
-          <div class="border rounded p-2 bg-white ${overStock ? 'border-danger bg-danger-subtle bg-opacity-10' : ''}"
-               data-cart-index="${idx}">
+          <div class="border rounded-3 p-2 bg-white ${overStock ? 'border-danger bg-danger-subtle bg-opacity-10' : ''}">
             <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
               <div class="min-w-0">
-                <div class="fw-bold">${Ui.esc(item.name)}</div>
+                <div class="fw-bold lh-sm">${Ui.esc(item.name)}</div>
                 <div class="small text-muted">
-                  ĐVT: ${Ui.esc(item.unit)} · Tồn hiện tại: <strong>${Api.qty(item.stockQty)}</strong>
-                  ${overStock ? ' <span class="text-danger fw-bold">(vượt tồn!)</span>' : ''}
+                  Tồn: <strong>${Api.qty(item.stockQty)}</strong> ${Ui.esc(item.unit)}
+                  ${overStock ? '<span class="text-danger fw-bold ms-1">(vượt tồn!)</span>' : ''}
                 </div>
               </div>
               <button type="button" class="btn btn-outline-danger btn-sm flex-shrink-0"
-                      data-action="remove" data-index="${idx}">Xoá</button>
+                      data-action="remove" data-index="${idx}">
+                <i class="bi bi-trash3"></i>
+                <span>Xoá</span>
+              </button>
             </div>
 
-            <div class="row g-2 align-items-center">
-              <!-- Sửa số lượng: có nút - / + to cho người lớn tuổi và ô nhập số thập phân (m², mét...) -->
+            <div class="row g-2 align-items-end">
               <div class="col-12 col-sm-6">
                 <label class="small text-muted d-block mb-1">Số lượng (${Ui.esc(item.unit)})</label>
                 <div class="qty-control">
-                  <button type="button" class="btn btn-outline-secondary fw-bold"
-                          data-action="dec" data-index="${idx}">−</button>
-                  <input type="text" inputmode="decimal" class="form-control fw-bold"
-                         data-action="qty" data-index="${idx}" value="${item.quantity}">
-                  <button type="button" class="btn btn-outline-secondary fw-bold"
-                          data-action="inc" data-index="${idx}">+</button>
+                  <button type="button" class="btn btn-outline-secondary fw-bold" data-action="dec" data-index="${idx}">−</button>
+                  <input type="text" inputmode="decimal" class="form-control fw-bold" data-action="qty" data-index="${idx}" value="${item.quantity}">
+                  <button type="button" class="btn btn-outline-secondary fw-bold" data-action="inc" data-index="${idx}">+</button>
                 </div>
               </div>
-
-              <!-- Sửa đơn giá cho khách (mặc định là giá niêm yết) -->
               <div class="col-12 col-sm-6">
                 <label class="small text-muted d-block mb-1">
                   Đơn giá (đ)
                   ${priceChanged ? `<span class="text-decoration-line-through ms-1">${Api.money(item.listPrice)}</span>` : ''}
                 </label>
-                <input type="text" inputmode="numeric" class="form-control text-end"
+                <input type="text" inputmode="numeric" class="form-control text-end fw-semibold"
                        data-action="price" data-index="${idx}" value="${item.unitPrice}">
               </div>
             </div>
@@ -303,9 +265,7 @@
     updateSummaryDisplay();
   }
 
-  /**
-   * Cập nhật nhanh các con số tổng tiền (Tiền hàng, Giảm giá, Tổng thanh toán) mà không cần vẽ lại toàn bộ giỏ.
-   */
+  /** Cập nhật số liệu tổng kết nhanh. */
   function updateSummaryDisplay() {
     const { subtotal, discount, total } = calcTotals();
     elDiscountPreview.textContent = Api.money(discount);
@@ -313,19 +273,11 @@
     elSummaryDiscount.textContent = discount > 0 ? '− ' + Api.money(discount) : '0 đ';
     elTotal.textContent = Api.money(total);
     elMobileBarTotal.textContent = Api.money(total);
-
-    if (discount > subtotal && subtotal > 0) {
-      elDiscount.classList.add('is-invalid');
-    } else {
-      elDiscount.classList.remove('is-invalid');
-    }
+    elDiscount.classList.toggle('is-invalid', discount > subtotal && subtotal > 0);
   }
 
-  /**
-   * Mở hộp thoại THANH TOÁN sau khi kiểm tra giỏ hàng hợp lệ.
-   */
+  /** Mở modal THANH TOÁN sau khi kiểm tra giỏ hợp lệ. */
   function openPaymentModal() {
-    // Bước 1: Kiểm tra giỏ không rỗng và số lượng từng món > 0
     if (cart.length === 0) {
       Ui.toast('Giỏ hàng đang trống. Vui lòng chọn ít nhất 1 sản phẩm.', 'warning');
       return;
@@ -341,7 +293,6 @@
       }
     }
 
-    // Bước 2: Kiểm tra giảm giá và người bán
     const { subtotal, discount, total } = calcTotals();
     if (discount > subtotal) {
       elDiscount.classList.add('is-invalid');
@@ -349,16 +300,11 @@
       elDiscount.focus();
       return;
     }
-    if (!elSeller.value) {
-      Ui.toast('Vui lòng chọn người bán trước khi xác nhận đơn.', 'warning');
-      return;
-    }
 
-    // Bước 3: Điền số liệu vào hộp thanh toán (mặc định: Tiền mặt, Khách trả = Tổng đơn)
     elPayTotal.textContent = Api.money(total);
-    const sellerName = elSeller.options[elSeller.selectedIndex]?.text || '';
+    const sellerLabel = currentMe ? currentMe.displayName : '';
     const cust = elCustomerName.value.trim();
-    elPayMeta.textContent = `${cart.length} món · Người bán: ${sellerName}${cust ? ' · Khách: ' + cust : ''}`;
+    elPayMeta.textContent = `${cart.length} món · Người bán: ${sellerLabel}${cust ? ' · Khách: ' + cust : ''}`;
 
     document.getElementById('pay-method-cash').checked = true;
     elPayPaid.value = String(total);
@@ -369,34 +315,23 @@
     paymentModal.show();
   }
 
-  /**
-   * Cập nhật dòng trạng thái thanh toán trong hộp Thanh toán khi người bán thay đổi số tiền khách trả.
-   * Quy ước mục 5.1:
-   *   - trả = tổng (hoặc để trống) -> "Trả đủ"
-   *   - 0 < trả < tổng             -> "Đặt cọc, còn nợ X"
-   *   - trả = 0                    -> "Nợ toàn bộ"
-   */
+  /** Hiển thị trạng thái thanh toán trước khi gửi (Trả đủ / Đặt cọc – còn nợ / Nợ toàn bộ). */
   function updatePaymentStatusPreview() {
     const { total } = calcTotals();
     const raw = elPayPaid.value.trim();
-    // Để trống = trả đủ (backend quy định paidAmount = null -> trả đủ)
     const paid = raw === '' ? total : Ui.parseMoney(raw, 0);
 
-    elPayPaidPreview.textContent = raw === ''
-      ? `Để trống = Trả đủ (${Api.money(total)})`
-      : Api.money(paid);
-
+    elPayPaidPreview.textContent = raw === '' ? `Để trống = Trả đủ (${Api.money(total)})` : Api.money(paid);
     elPayPaid.classList.remove('is-invalid');
     elPayPaidError.textContent = '';
 
     if (paid > total) {
       elPayPaid.classList.add('is-invalid');
-      elPayPaidError.textContent = 'Số tiền khách trả không được lớn hơn tổng đơn.';
+      elPayPaidError.textContent = 'Tiền khách trả không được lớn hơn tổng đơn.';
       elPayStatusBox.className = 'alert alert-danger fw-bold mb-0';
       elPayStatusBox.textContent = `Tiền khách trả (${Api.money(paid)}) vượt tổng đơn (${Api.money(total)}).`;
       return;
     }
-
     if (paid === total) {
       elPayStatusBox.className = 'alert alert-success fw-bold mb-0';
       elPayStatusBox.textContent = 'Trạng thái: Trả đủ';
@@ -404,26 +339,21 @@
       elPayStatusBox.className = 'alert alert-danger fw-bold mb-0';
       elPayStatusBox.textContent = `Trạng thái: Nợ toàn bộ (${Api.money(total)})`;
     } else {
-      const remaining = total - paid;
       elPayStatusBox.className = 'alert alert-warning fw-bold mb-0';
-      elPayStatusBox.textContent = `Trạng thái: Đặt cọc ${Api.money(paid)}, còn nợ ${Api.money(remaining)}`;
+      elPayStatusBox.textContent = `Trạng thái: Đặt cọc ${Api.money(paid)}, còn nợ ${Api.money(total - paid)}`;
     }
   }
 
   /**
-   * Gom dữ liệu đơn hàng thành đúng JSON theo mục 4.7 để gửi lên POST /api/orders.
-   *
-   * @param allowNegativeStock false ở lần gửi đầu; true nếu người bán bấm "Vẫn bán" khi gặp 409
+   * Đóng gói body POST /api/orders (D15: KHÔNG gửi sellerId – backend tự lấy người đang đăng nhập).
    */
   function buildOrderPayload(allowNegativeStock = false) {
     const { total } = calcTotals();
     const methodEl = document.querySelector('input[name="paymentMethod"]:checked');
     const rawPaid = elPayPaid.value.trim();
-    // Theo mục 4.7: bỏ trống (null) = trả đủ; có số -> gửi số nguyên đó (kể cả 0 = nợ toàn bộ)
     const paidAmount = rawPaid === '' ? null : Ui.parseMoney(rawPaid, total);
 
     return {
-      sellerId: Number(elSeller.value),
       customerName: elCustomerName.value.trim() || null,
       customerPhone: elCustomerPhone.value.trim() || null,
       paymentMethod: methodEl ? methodEl.value : 'CASH',
@@ -432,11 +362,7 @@
       note: elNote.value.trim() || null,
       allowNegativeStock,
       items: cart.map((item) => {
-        // Nếu không sửa giá thì chỉ gửi { productId, quantity } để backend lấy giá niêm yết (mục 4.7)
-        const obj = {
-          productId: item.productId,
-          quantity: Number(item.quantity),
-        };
+        const obj = { productId: item.productId, quantity: Number(item.quantity) };
         if (Number(item.unitPrice) !== Number(item.listPrice)) {
           obj.unitPrice = Number(item.unitPrice);
         }
@@ -445,52 +371,42 @@
     };
   }
 
-  /**
-   * Gửi yêu cầu lưu đơn lên backend (POST /api/orders).
-   *
-   * @param payload dữ liệu đơn hàng JSON
-   */
+  /** Gửi POST /api/orders để lưu đơn và trừ kho trong cùng 1 transaction. */
   async function submitOrder(payload) {
-    // Bước 1: Kiểm tra nhanh phía giao diện trước khi gọi mạng
     const { total } = calcTotals();
     if (payload.paidAmount !== null && payload.paidAmount > total) {
       updatePaymentStatusPreview();
       return;
     }
 
-    // Bước 2: Khoá nút bấm tránh bố mẹ bấm đúp 2 lần tạo 2 đơn giống nhau
     elBtnSubmitOrder.disabled = true;
     elBtnForceSell.disabled = true;
 
     try {
       const order = await Api.post('/api/orders', payload);
-
-      // Bước 3: Lưu thành công (201) -> đóng modal, hiện thông báo rõ mã đơn & công nợ, xoá giỏ
       paymentModal.hide();
       shortageModal.hide();
       pendingOrderPayload = null;
 
       const debtText = Number(order.remainingAmount) > 0
-        ? ` — Còn nợ: <strong>${Api.money(order.remainingAmount)}</strong>`
+        ? ` — Còn nợ: <strong class="text-danger">${Api.money(order.remainingAmount)}</strong>`
         : ' — Đã trả đủ';
       elSuccessBanner.innerHTML = `
         <div class="d-flex justify-content-between align-items-start gap-2">
           <div>
-            <div class="fw-bold fs-5">Đã lưu đơn ${Ui.esc(order.code)}</div>
-            <div>Tổng: <strong>${Api.money(order.totalAmount)}</strong>${debtText}</div>
+            <div class="fw-bold fs-5"><i class="bi bi-check-circle-fill me-2"></i>Đã lưu đơn ${Ui.esc(order.code)}</div>
+            <div>Người bán: <strong>${Ui.esc(order.sellerName)}</strong> · Tổng: <strong>${Api.money(order.totalAmount)}</strong>${debtText}</div>
           </div>
           <button type="button" class="btn-close" aria-label="Đóng"
                   onclick="document.getElementById('order-success-banner').classList.add('d-none')"></button>
         </div>`;
       elSuccessBanner.classList.remove('d-none');
 
-      Ui.toast(`Đã lưu đơn ${order.code}`, 'success', 4500);
+      Ui.toast(`Đã lưu đơn ${order.code}`, 'success', 4200);
       resetDraft();
-      // Tải lại danh sách tìm kiếm để số tồn kho hiển thị cập nhật ngay sau khi trừ kho
-      searchProducts();
+      await searchProducts();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
-      // Bước 4: Xử lý lỗi nghiệp vụ theo bảng mục 3.2 & luồng 5.1
       if (err.code === 'INSUFFICIENT_STOCK' && Array.isArray(err.details)) {
         pendingOrderPayload = payload;
         paymentModal.hide();
@@ -520,12 +436,10 @@
     }
   }
 
-  /**
-   * Hỏi xác nhận rồi huỷ đơn nháp hiện tại (KHÔNG gọi API – mục 5.1).
-   */
+  /** Hỏi xác nhận rồi huỷ giỏ nháp (KHÔNG gọi API). */
   async function handleCancelDraft() {
     if (cart.length === 0) {
-      Ui.toast('Giỏ hàng đang trống.', 'info', 2000);
+      Ui.toast('Giỏ hàng đang trống.', 'info', 1800);
       return;
     }
     const ok = await Ui.confirmModal({
@@ -537,34 +451,41 @@
     });
     if (ok) {
       resetDraft();
-      Ui.toast('Đã huỷ đơn nháp.', 'info', 2500);
+      renderSearchResults();
+      Ui.toast('Đã huỷ đơn nháp.', 'info', 2200);
     }
   }
 
-  // ==================== GẮN CÁC SỰ KIỆN GIAO DIỆN ====================
+  // ==================== GẮN SỰ KIỆN ====================
 
-  // Tìm sản phẩm sau khi ngừng gõ 250ms (debounce giúp không gọi API liên tục từng phím)
   elSearchQ.addEventListener('input', () => {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(searchProducts, 250);
   });
-  elSearchCat.addEventListener('change', searchProducts);
 
-  // Bấm hoặc nhấn Enter vào 1 sản phẩm trong kết quả tìm kiếm -> thêm vào giỏ
+  elCatChips.addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-cat-id]');
+    if (!chip) return;
+    selectedCatId = chip.dataset.catId;
+    elCatChips.querySelectorAll('.category-chip').forEach((b) => {
+      b.classList.toggle('active', b === chip);
+    });
+    searchProducts();
+  });
+
   elSearchResults.addEventListener('click', (e) => {
-    const itemEl = e.target.closest('[data-product-id]');
-    if (!itemEl) return;
-    addToCart(Number(itemEl.dataset.productId));
+    const card = e.target.closest('[data-product-id]');
+    if (card) addToCart(Number(card.dataset.productId));
   });
   elSearchResults.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
-    const itemEl = e.target.closest('[data-product-id]');
-    if (!itemEl) return;
-    e.preventDefault();
-    addToCart(Number(itemEl.dataset.productId));
+    const card = e.target.closest('[data-product-id]');
+    if (card) {
+      e.preventDefault();
+      addToCart(Number(card.dataset.productId));
+    }
   });
 
-  // Các thao tác bên trong giỏ hàng: tăng/giảm số lượng, xoá món
   elCartItems.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-action]');
     if (!btn) return;
@@ -572,27 +493,19 @@
     const item = cart[idx];
     if (!item) return;
 
-    const action = btn.dataset.action;
-    if (action === 'remove') {
+    if (btn.dataset.action === 'remove') {
       cart.splice(idx, 1);
-      renderCart();
-      saveDraft();
-    } else if (action === 'inc') {
+    } else if (btn.dataset.action === 'inc') {
       item.quantity = Math.round((Number(item.quantity) + 1) * 100) / 100;
-      renderCart();
-      saveDraft();
-    } else if (action === 'dec') {
-      if (Number(item.quantity) <= 1) {
-        cart.splice(idx, 1);
-      } else {
-        item.quantity = Math.round((Number(item.quantity) - 1) * 100) / 100;
-      }
-      renderCart();
-      saveDraft();
+    } else if (btn.dataset.action === 'dec') {
+      if (Number(item.quantity) <= 1) cart.splice(idx, 1);
+      else item.quantity = Math.round((Number(item.quantity) - 1) * 100) / 100;
     }
+    renderCart();
+    renderSearchResults();
+    saveDraft();
   });
 
-  // Gõ trực tiếp vào ô số lượng hoặc đơn giá trong giỏ -> tự tính lại thành tiền & tổng ngay
   elCartItems.addEventListener('input', (e) => {
     const input = e.target.closest('input[data-action]');
     if (!input) return;
@@ -600,68 +513,56 @@
     const item = cart[idx];
     if (!item) return;
 
-    if (input.dataset.action === 'qty') {
-      item.quantity = Ui.parseQty(input.value, 0);
-    } else if (input.dataset.action === 'price') {
-      item.unitPrice = Ui.parseMoney(input.value, 0);
-    }
+    if (input.dataset.action === 'qty') item.quantity = Ui.parseQty(input.value, 0);
+    else if (input.dataset.action === 'price') item.unitPrice = Ui.parseMoney(input.value, 0);
+
     const lineEl = elCartItems.querySelector(`[data-line-total="${idx}"]`);
     if (lineEl) lineEl.textContent = Api.money(calcLineTotal(item));
     updateSummaryDisplay();
     saveDraft();
   });
 
-  // Khi rời khỏi ô số lượng/giá -> vẽ lại để cập nhật cảnh báo vượt tồn hoặc giá niêm yết
   elCartItems.addEventListener('change', (e) => {
     if (e.target.closest('input[data-action]')) {
       renderCart();
+      renderSearchResults();
       saveDraft();
     }
   });
 
-  // Giảm giá, thông tin khách, ghi chú
-  elDiscount.addEventListener('input', () => {
-    updateSummaryDisplay();
-    saveDraft();
-  });
-  [elCustomerName, elCustomerPhone, elNote].forEach((el) => {
-    el.addEventListener('input', saveDraft);
-  });
+  elDiscount.addEventListener('input', () => { updateSummaryDisplay(); saveDraft(); });
+  [elCustomerName, elCustomerPhone, elNote].forEach((el) => el.addEventListener('input', saveDraft));
 
-  // Nút Huỷ đơn & Xác nhận đơn (cả bản điện thoại và PC)
   document.getElementById('btn-cancel-draft').addEventListener('click', handleCancelDraft);
   document.getElementById('btn-cancel-draft-desktop').addEventListener('click', handleCancelDraft);
   document.getElementById('btn-open-payment-desktop').addEventListener('click', openPaymentModal);
   document.getElementById('btn-open-payment-mobile').addEventListener('click', openPaymentModal);
 
-  // Trong hộp thanh toán
   elPayPaid.addEventListener('input', updatePaymentStatusPreview);
   document.getElementById('btn-pay-full').addEventListener('click', () => {
-    const { total } = calcTotals();
-    elPayPaid.value = String(total);
+    elPayPaid.value = String(calcTotals().total);
     updatePaymentStatusPreview();
   });
-  elBtnSubmitOrder.addEventListener('click', () => {
-    submitOrder(buildOrderPayload(false));
+  document.getElementById('btn-pay-zero').addEventListener('click', () => {
+    elPayPaid.value = '0';
+    updatePaymentStatusPreview();
   });
-
-  // Trong hộp cảnh báo thiếu hàng -> bấm "Vẫn bán" gửi lại y nguyên với allowNegativeStock: true
+  elBtnSubmitOrder.addEventListener('click', () => submitOrder(buildOrderPayload(false)));
   elBtnForceSell.addEventListener('click', () => {
-    if (!pendingOrderPayload) return;
-    submitOrder({ ...pendingOrderPayload, allowNegativeStock: true });
+    if (pendingOrderPayload) submitOrder({ ...pendingOrderPayload, allowNegativeStock: true });
   });
 
-  // ==================== KHỞI CHẠY TRANG ====================
+  // ==================== KHỞI CHẠY ====================
   async function init() {
+    currentMe = await Ui.ready();
+    if (currentMe.role === 'ADMIN') return; // layout.js tự chuyển sang /admin.html
+
+    elCurrentSeller.textContent = `${currentMe.displayName} (${Ui.roleLabel(currentMe.role)})`;
     restoreDraft();
     renderCart();
+
     try {
-      // Promise.all: tải song song nhóm hàng, người bán và danh sách sản phẩm ban đầu cho nhanh
-      await Promise.all([
-        loadCategories(),
-        Ui.initSellerSelect(elSeller, { includeAllOption: false, rememberLast: true }),
-        searchProducts(),
-      ]);
+      await Promise.all([loadCategories(), searchProducts()]);
     } catch (err) {
       Ui.toast(Ui.errorMessage(err), 'danger');
     }

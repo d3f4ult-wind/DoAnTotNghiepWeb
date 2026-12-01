@@ -44,7 +44,7 @@
 - [x] API quản lý tài khoản cho ADMIN (`/api/admin/users`) + tự đổi mật khẩu / PIN
 - [x] Dữ liệu demo V902: 5 tài khoản (admin, bo, me, con, nhanvien)
 - [ ] **SV chạy kiểm tra**: `DROP DATABASE qlbh_demo` → `mvnw test` → chạy demo, thử đổi người, thử nhân viên bị chặn báo cáo
-- [ ] (Frontend) Cập nhật theo `frontendInstruction.md` mục 7: thanh "Đang bán" + đổi người, ẩn chức năng theo vai trò, trang `admin.html`, bỏ ô chọn người bán / hỏi PIN chủ
+- [x] (Frontend) Cập nhật theo `frontendInstruction.md` mục 7: thanh "Đang bán" + đổi người, ẩn chức năng theo vai trò, trang `admin.html`, bỏ ô chọn người bán / hỏi PIN chủ
 - [ ] Sau khi frontend xong: xoá API tương thích (`sellerId` trong đơn, `ownerUnlocked`, `/api/owner/*`)
 - [x] OrderService / InventoryService / ReportService không gọi thẳng repository module khác (D13)
 - [ ] Cập nhật Use Case (bản vẽ của SV `docs/design/usecase.drawio`) + ERD theo D15–D18
@@ -52,12 +52,12 @@
 ## Tuần 4 (7–13/12) — Cloud & demo lần 1
 - [ ] Thuê VPS, Docker Compose, domain + HTTPS (Caddy)
 - [ ] Backup mysqldump hằng đêm + bản sao về PC quán; thử khôi phục
-- [ ] Báo cáo doanh thu ngày/tuần/tháng, hàng sắp hết – API ✅; giao diện ⬜
+- [x] Báo cáo doanh thu ngày/tuần/tháng, hàng sắp hết – API ✅; giao diện ✅
 - [ ] Tinh chỉnh giao diện điện thoại
 - [ ] **CN 13/12: demo tại quán lần 1**, ghi góp ý
 
 ## Tuần 5 (14–20/12) — Giai đoạn 2
-- [x] Bán chạy, bán chậm (30 ngày), lợi nhuận gộp – **API xong 01/12** (đã đối chiếu SQL trên dữ liệu demo: lãi gộp ~20%); giao diện ⬜
+- [x] Bán chạy, bán chậm (30 ngày), lợi nhuận gộp – **API xong 01/12** (đã đối chiếu SQL trên dữ liệu demo: lãi gộp ~20%); giao diện ✅
 - [ ] Xuất Excel theo mẫu S1a-HKD
 - [ ] Kiểm kê điều chỉnh, tra đơn theo sản phẩm
 - [ ] Sửa theo góp ý lần 1
@@ -83,3 +83,4 @@
 - 2026-11-29 (23h) — SV chạy thử: `mvnw test` 7/7 đạt; app demo khởi động OK; kiểm tra sơ các API ở huongdanchaytest.md mục 5 – chạy được (chưa kiểm kỹ logic). Ghi chú: máy dev dùng JDK 25 (JAVA_HOME = C:\Program Files\Java\jdk-25.0.5.1); console PowerShell cần `[Console]::OutputEncoding = [Text.Encoding]::UTF8` để log hiện đúng tiếng Việt. Tiếp theo: git + GitHub, giao frontendInstruction cho người làm frontend.
 - 2026-11-30 (0h) — Có frontend demo đủ 5 màn hình (bán hàng, sản phẩm, kho, đơn hàng, báo cáo) – HTML + Bootstrap + JS thuần, responsive (bảng → thẻ trên điện thoại, thanh xác nhận cố định ở đáy). AI rà soát: gọi đúng API, có chống XSS, thu nợ gửi đúng TỔNG đã trả. Tiếp theo: SV tự bấm thử trên PC + điện thoại, commit + nhánh backup.
 - 2026-12-01 — Lịch demo chưa có nên làm tiếp phần 4 + 5. **Phần 4 (báo cáo):** API bán chạy (theo số lượng / doanh thu), bán chậm (mặc định 30 ngày, cấu hình `app.report.slow-moving-days`), lợi nhuận gộp (theo ngày/tuần/tháng); 10 unit test. **Phần 5 (D15):** migration V2 (vai trò, PIN, khoá, `seller_id`), demo V902 (5 tài khoản), đổi người bằng PIN, API quản lý tài khoản ADMIN, phân quyền trong SecurityConfig; bỏ PIN chủ D01 (xoá OwnerPinService / OwnerPinInterceptor / WebConfig); thêm 9 unit test (UserSwitchServiceTest, AccountServiceTest). Giữ API tương thích để giao diện cũ chạy tiếp. Cập nhật frontendInstruction (mục 7 = việc frontend cần làm), decisions (D15 ghi chú cài đặt), requirements, README, AGENTS, database.md. Java mới kiểm tra cú pháp, **CHƯA compile** – cần SV: `DROP DATABASE qlbh_demo;` → `.\mvnw.cmd test` → chạy demo, đăng nhập `me/me123`, thử đổi người (PIN bo=1111, nhanvien=4444). Tiếp theo: xuất Excel S1a (F16) hoặc chuẩn bị triển khai cloud.
+- 2026-12-01 (tối) — Nâng cấp toàn bộ giao diện hướng 1 (HTML/CSS/JS thuần + Be Vietnam Pro + Bootstrap Icons + bảng màu POS hiện đại + bottom tab bar điện thoại) và hoàn thiện 7/7 đầu mục phân quyền D15 + 3 báo cáo mới theo `docs/frontendInstruction.md` (01/12): thanh "Đang bán" + modal Đổi người bằng PIN, tự đổi mật khẩu/PIN, trang `admin.html` cho ADMIN, bỏ `sellerId` ở màn Bán hàng, ẩn chức năng/giá nhập với STAFF, 4 tab Báo cáo (Doanh thu / Bán chạy / Bán chậm / Lợi nhuận gộp), cập nhật `login.html` với tài khoản demo mới. Đã kiểm tra cú pháp 9 file JS (`node --check`) và đối chiếu 223/223 ID DOM. Tiếp theo: SV chạy thử bản demo trên PC & 360px, sau đó có thể xoá các API tương thích cũ ở backend.

@@ -3,28 +3,25 @@
  * THUỘC MODULE: Kho (Hàng sắp hết / hết, Nhập hàng, Kiểm kê & Sổ kho).
  * AI GỌI NÓ: static/inventory.html.
  *
- * CÔNG DỤNG:
- * - Tab 1: Tải GET /api/inventory/low-stock; bấm "Nhập hàng" chuyển thẳng sản phẩm đó sang tab Nhập hàng.
- * - Tab 2: Lập phiếu nhập nhiều món (POST /api/inventory/receipts) và xem 50 phiếu nhập gần nhất (GET /api/inventory/receipts).
- * - Tab 3: Chọn sản phẩm, nhập số đếm thực tế (POST /api/inventory/adjustments) và xem sổ kho (GET /api/inventory/movements?productId=).
+ * CÔNG DỤNG (cập nhật phân quyền D15 – mục 4.8, 5.2 & mục 7 #3):
+ * - OWNER + STAFF: xem hàng sắp hết, lập phiếu nhập hàng, xem 50 phiếu nhập gần nhất.
+ * - CHỈ OWNER: kiểm kê điều chỉnh tồn kho và xem sổ kho (tab Kiểm kê ẩn với STAFF).
  */
 (() => {
-  // Dữ liệu đang giữ trong bộ nhớ
+  let isOwner = false;
   let lowStockList = [];
   let recSearchResults = [];
-  let receiptItems = [];      // Các dòng trong phiếu nhập: { productId, name, unit, quantity, costPrice, supplierId }
+  let receiptItems = [];
   let adjSearchResults = [];
   let selectedAdjProduct = null;
 
   let recSearchTimer = null;
   let adjSearchTimer = null;
 
-  // Tham chiếu DOM – Tab 1 (Hàng sắp hết)
   const elBadgeLow = document.getElementById('badge-low-count');
   const elLowRows = document.getElementById('low-stock-rows');
   const elLowCards = document.getElementById('low-stock-cards');
 
-  // Tham chiếu DOM – Tab 2 (Nhập hàng)
   const elRecSearchQ = document.getElementById('rec-search-q');
   const elRecSearchStatus = document.getElementById('rec-search-status');
   const elRecSearchResults = document.getElementById('rec-search-results');
@@ -38,7 +35,6 @@
   const elHistoryRows = document.getElementById('receipt-history-rows');
   const elHistoryCards = document.getElementById('receipt-history-cards');
 
-  // Tham chiếu DOM – Tab 3 (Kiểm kê & Sổ kho)
   const elAdjSearchQ = document.getElementById('adj-search-q');
   const elAdjSearchStatus = document.getElementById('adj-search-status');
   const elAdjSearchResults = document.getElementById('adj-search-results');
@@ -58,8 +54,6 @@
   const elMovementsCards = document.getElementById('movements-cards');
 
   // ==================== TAB 1: HÀNG SẮP HẾT / HẾT ====================
-
-  /** Tải danh sách hàng sắp hết & hết hàng (GET /api/inventory/low-stock). */
   async function loadLowStock() {
     try {
       lowStockList = await Api.get('/api/inventory/low-stock');
@@ -70,12 +64,11 @@
     }
   }
 
-  /** Vẽ bảng/thẻ hàng sắp hết với màu đỏ (OUT) và vàng (LOW) + nút "Nhập hàng" ở từng dòng. */
   function renderLowStock() {
     if (lowStockList.length === 0) {
-      const okHtml = '<div class="text-center py-4 text-success fw-semibold">Tất cả mặt hàng đều đang còn đủ tồn kho.</div>';
+      const okHtml = '<div class="text-center py-4 text-success fw-semibold"><i class="bi bi-check-circle-fill me-2"></i>Tất cả mặt hàng đều đang còn đủ tồn kho.</div>';
       elLowRows.innerHTML = `<tr><td colspan="7">${okHtml}</td></tr>`;
-      elLowCards.innerHTML = `<div class="bg-white border rounded">${okHtml}</div>`;
+      elLowCards.innerHTML = `<div class="card">${okHtml}</div>`;
       return;
     }
 
@@ -94,7 +87,8 @@
           <td>${Ui.stockBadge(p.stockStatus)}</td>
           <td class="text-end">
             <button type="button" class="btn btn-success btn-sm fw-semibold" data-quick-import="${p.id}">
-              Nhập hàng
+              <i class="bi bi-box-arrow-in-down"></i>
+              <span>Nhập hàng</span>
             </button>
           </td>
         </tr>`;
@@ -115,31 +109,26 @@
             <div class="small">
               Tồn: <strong class="text-danger">${Api.qty(p.stockQty)}</strong> / ngưỡng ${Api.qty(p.lowStockThreshold)} ${Ui.esc(p.unit)}
             </div>
-            <button type="button" class="btn btn-success btn-sm fw-semibold" data-quick-import="${p.id}">
-              Nhập hàng
-            </button>
+            <button type="button" class="btn btn-success btn-sm fw-semibold" data-quick-import="${p.id}">Nhập hàng</button>
           </div>
         </div>`;
     }).join('');
   }
 
   // ==================== TAB 2: NHẬP HÀNG ====================
-
-  /** Tải danh sách nhà phân phối cho ô chọn ở phiếu nhập. */
   async function loadSuppliers() {
     const suppliers = await Api.get('/api/suppliers');
     elRecSupplier.innerHTML = '<option value="">-- Không chọn --</option>' +
       suppliers.map((s) => `<option value="${s.id}">${Ui.esc(s.name)}</option>`).join('');
   }
 
-  /** Tìm sản phẩm để thêm vào phiếu nhập. */
   async function searchForReceipt() {
     const q = elRecSearchQ.value.trim();
     const url = '/api/products' + (q ? '?q=' + encodeURIComponent(q) : '');
     try {
       recSearchResults = await Api.get(url);
       elRecSearchStatus.textContent = recSearchResults.length
-        ? `Tìm thấy ${recSearchResults.length} sản phẩm. Bấm để thêm vào phiếu nhập:`
+        ? `${recSearchResults.length} sản phẩm · Bấm để thêm vào phiếu nhập:`
         : 'Không tìm thấy sản phẩm phù hợp.';
       elRecSearchResults.innerHTML = recSearchResults.map((p) => `
         <div class="search-result-item ${p.stockStatus === 'OUT' ? 'stock-out' : (p.stockStatus === 'LOW' ? 'stock-low' : '')}"
@@ -147,7 +136,10 @@
           <div class="d-flex justify-content-between align-items-start gap-2">
             <div class="min-w-0">
               <div class="fw-bold">${Ui.esc(p.name)}</div>
-              <div class="small text-muted">Tồn: ${Api.qty(p.stockQty)} ${Ui.esc(p.unit)} · Giá nhập gần nhất: ${Api.money(p.costPrice)}</div>
+              <div class="small text-muted">
+                Tồn: ${Api.qty(p.stockQty)} ${Ui.esc(p.unit)}
+                ${isOwner ? ' · Giá nhập gần nhất: ' + Api.money(p.costPrice) : ''}
+              </div>
             </div>
             <div class="flex-shrink-0">${Ui.stockBadge(p.stockStatus)}</div>
           </div>
@@ -157,10 +149,6 @@
     }
   }
 
-  /**
-   * Thêm một sản phẩm vào phiếu nhập (gợi ý sẵn giá nhập costPrice hiện tại – mục 5.2).
-   * Nếu sản phẩm đã có trong phiếu thì tăng số lượng nhập thêm 1.
-   */
   function addProductToReceipt(product) {
     if (!product) return;
     const existing = receiptItems.find((i) => i.productId === product.id);
@@ -176,23 +164,17 @@
         supplierId: product.supplierId || null,
       });
     }
-
-    // Nếu phiếu chưa chọn nhà phân phối và sản phẩm có nhà phân phối mặc định -> tự gợi ý luôn
-    if (!elRecSupplier.value && product.supplierId) {
-      elRecSupplier.value = String(product.supplierId);
-    }
-
+    if (!elRecSupplier.value && product.supplierId) elRecSupplier.value = String(product.supplierId);
     renderReceiptItems();
-    Ui.toast(`Đã thêm "${product.name}" vào phiếu nhập`, 'info', 1600);
+    Ui.toast(`Đã thêm "${product.name}" vào phiếu nhập`, 'info', 1500);
   }
 
-  /** Vẽ lại các dòng trong phiếu nhập và tính tổng tiền nhập. */
   function renderReceiptItems() {
     elRecItemCount.textContent = `${receiptItems.length} mặt hàng`;
     if (receiptItems.length === 0) {
       elRecItems.innerHTML = `
-        <div class="text-center text-muted py-4 border rounded bg-light">
-          Chưa có hàng trong phiếu nhập. Bấm chọn sản phẩm bên cạnh (hoặc bấm "Nhập hàng" từ tab Hàng sắp hết).
+        <div class="text-center text-muted py-4 border rounded-3 bg-light">
+          Chưa có hàng trong phiếu nhập. Bấm chọn sản phẩm bên cạnh (hoặc bấm "Nhập hàng" ở tab Hàng sắp hết).
         </div>`;
       elRecTotal.textContent = '0 đ';
       return;
@@ -201,11 +183,10 @@
     elRecItems.innerHTML = receiptItems.map((item, idx) => {
       const sub = Math.round(Number(item.quantity || 0) * Number(item.costPrice || 0));
       return `
-        <div class="border rounded p-2 bg-white">
+        <div class="border rounded-3 p-2 bg-white">
           <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
             <div class="fw-bold">${Ui.esc(item.name)} <span class="small fw-normal text-muted">(${Ui.esc(item.unit)})</span></div>
-            <button type="button" class="btn btn-outline-danger btn-sm flex-shrink-0"
-                    data-rec-remove="${idx}">Xoá</button>
+            <button type="button" class="btn btn-outline-danger btn-sm flex-shrink-0" data-rec-remove="${idx}">Xoá</button>
           </div>
           <div class="row g-2">
             <div class="col-6">
@@ -229,7 +210,6 @@
     updateReceiptTotal();
   }
 
-  /** Tính và hiển thị tổng tiền của cả phiếu nhập. */
   function updateReceiptTotal() {
     const total = receiptItems.reduce(
       (sum, item) => sum + Math.round(Number(item.quantity || 0) * Number(item.costPrice || 0)),
@@ -238,9 +218,7 @@
     elRecTotal.textContent = Api.money(total);
   }
 
-  /** Gửi POST /api/inventory/receipts để lưu phiếu nhập và cộng tồn kho. */
   async function submitReceipt() {
-    // Bước 1: Kiểm tra phiếu có ít nhất 1 mặt hàng với số lượng > 0
     if (receiptItems.length === 0) {
       Ui.toast('Phiếu nhập đang trống. Vui lòng thêm ít nhất 1 sản phẩm.', 'warning');
       return;
@@ -256,7 +234,6 @@
       }
     }
 
-    // Bước 2: Đóng gói body đúng theo mục 4.8
     const body = {
       supplierId: elRecSupplier.value ? Number(elRecSupplier.value) : null,
       note: elRecNote.value.trim() || null,
@@ -271,12 +248,13 @@
     elBtnSubmitReceipt.disabled = true;
     try {
       const res = await Api.post('/api/inventory/receipts', body);
-      Ui.toast(`Đã lưu phiếu nhập ${res.code} (${Api.money(res.totalAmount)})`, 'success', 4500);
-      // Xoá phiếu nháp và tải lại toàn bộ số liệu tồn kho + lịch sử phiếu nhập
+      Ui.toast(`Đã lưu phiếu nhập ${res.code} (${Api.money(res.totalAmount)})`, 'success', 4200);
       receiptItems = [];
       elRecNote.value = '';
       renderReceiptItems();
-      await Promise.all([loadRecentReceipts(), loadLowStock(), searchForReceipt(), searchForAdjust()]);
+      const jobs = [loadRecentReceipts(), loadLowStock(), searchForReceipt()];
+      if (isOwner) jobs.push(searchForAdjust());
+      await Promise.all(jobs);
     } catch (err) {
       Ui.toast(Ui.errorMessage(err), 'danger');
     } finally {
@@ -284,7 +262,6 @@
     }
   }
 
-  /** Tải 50 phiếu nhập gần nhất (GET /api/inventory/receipts). */
   async function loadRecentReceipts() {
     try {
       const list = await Api.get('/api/inventory/receipts');
@@ -293,7 +270,6 @@
         elHistoryCards.innerHTML = '<div class="text-center py-3 text-muted">Chưa có phiếu nhập nào.</div>';
         return;
       }
-
       elHistoryRows.innerHTML = list.map((r) => `
         <tr>
           <td class="fw-bold">${Ui.esc(r.code)}</td>
@@ -312,28 +288,25 @@
             </div>
             <div class="fw-bold text-success money">${Api.money(r.totalAmount)}</div>
           </div>
-          <div class="small text-muted mt-1">
-            NPP: ${Ui.esc(r.supplierName || 'Không ghi')} · ${r.itemCount} mặt hàng
-          </div>
+          <div class="small text-muted mt-1">NPP: ${Ui.esc(r.supplierName || 'Không ghi')} · ${r.itemCount} mặt hàng</div>
         </div>`).join('');
     } catch (err) {
       Ui.toast(Ui.errorMessage(err), 'danger');
     }
   }
 
-  // ==================== TAB 3: KIỂM KÊ & SỔ KHO ====================
-
-  /** Tìm sản phẩm để kiểm kê hoặc xem sổ kho. */
+  // ==================== TAB 3: KIỂM KÊ & SỔ KHO (CHỈ OWNER) ====================
   async function searchForAdjust() {
+    if (!isOwner) return;
     const q = elAdjSearchQ.value.trim();
     const url = '/api/products' + (q ? '?q=' + encodeURIComponent(q) : '');
     try {
       adjSearchResults = await Api.get(url);
       elAdjSearchStatus.textContent = adjSearchResults.length
-        ? `Tìm thấy ${adjSearchResults.length} sản phẩm. Bấm chọn để kiểm kê:`
+        ? `${adjSearchResults.length} sản phẩm · Bấm chọn để kiểm kê:`
         : 'Không tìm thấy sản phẩm phù hợp.';
       elAdjSearchResults.innerHTML = adjSearchResults.map((p) => {
-        const activeCls = selectedAdjProduct && selectedAdjProduct.id === p.id ? 'border-primary border-2 bg-primary-subtle bg-opacity-10' : '';
+        const activeCls = selectedAdjProduct && selectedAdjProduct.id === p.id ? 'border-primary border-2' : '';
         return `
           <div class="search-result-item ${activeCls}" role="button" tabindex="0" data-adj-select="${p.id}">
             <div class="d-flex justify-content-between align-items-start gap-2">
@@ -353,52 +326,46 @@
     }
   }
 
-  /** Chọn một sản phẩm ở tab Kiểm kê để hiện số tồn hệ thống và chuẩn bị nhập số đếm thực tế. */
   function selectAdjustProduct(prod) {
     selectedAdjProduct = prod;
     Ui.clearFieldErrors(elAdjForm);
     elAdjPanelEmpty.classList.add('d-none');
     elAdjPanelActive.classList.remove('d-none');
-
     elAdjProdName.textContent = prod.name;
-    elAdjProdMeta.textContent = `${prod.code ? prod.code + ' · ' : ''}${prod.categoryName} · Đơn vị tính: ${prod.unit}`;
+    elAdjProdMeta.textContent = `${prod.code ? prod.code + ' · ' : ''}${prod.categoryName} · ĐVT: ${prod.unit}`;
     elAdjSystemQty.textContent = `${Api.qty(prod.stockQty)} ${prod.unit}`;
     elAdjActualQty.value = String(prod.stockQty);
     elAdjNote.value = '';
     updateAdjustDiffPreview();
-
-    // Đánh dấu sản phẩm đang chọn và tự tải sổ kho để người dùng tiện đối chiếu
     searchForAdjust();
     loadMovements(prod);
   }
 
-  /** Tính và tô màu chênh lệch kiểm kê (Thực tế − Hệ thống) ngay khi gõ. */
   function updateAdjustDiffPreview() {
     if (!selectedAdjProduct) return;
     const raw = elAdjActualQty.value.trim();
     if (raw === '') {
       elAdjDiffPreview.textContent = '-';
-      elAdjDiffPreview.className = 'fs-3 fw-bold text-muted';
+      elAdjDiffPreview.className = 'kpi-value text-muted';
       return;
     }
     const actual = Ui.parseQty(raw, 0);
     const diff = Math.round((actual - Number(selectedAdjProduct.stockQty)) * 100) / 100;
     if (diff > 0) {
       elAdjDiffPreview.textContent = `+${Api.qty(diff)} ${selectedAdjProduct.unit}`;
-      elAdjDiffPreview.className = 'fs-3 fw-bold text-success';
+      elAdjDiffPreview.className = 'kpi-value text-success';
     } else if (diff < 0) {
       elAdjDiffPreview.textContent = `${Api.qty(diff)} ${selectedAdjProduct.unit}`;
-      elAdjDiffPreview.className = 'fs-3 fw-bold text-danger';
+      elAdjDiffPreview.className = 'kpi-value text-danger';
     } else {
-      elAdjDiffPreview.textContent = `0 (khớp sổ)`;
-      elAdjDiffPreview.className = 'fs-3 fw-bold text-secondary';
+      elAdjDiffPreview.textContent = '0 (khớp sổ)';
+      elAdjDiffPreview.className = 'kpi-value text-secondary';
     }
   }
 
-  /** Gửi POST /api/inventory/adjustments để ghi nhận kết quả kiểm kê. */
   async function submitAdjustment(e) {
     e.preventDefault();
-    if (!selectedAdjProduct) return;
+    if (!selectedAdjProduct || !isOwner) return;
     Ui.clearFieldErrors(elAdjForm);
 
     const raw = elAdjActualQty.value.trim();
@@ -408,7 +375,7 @@
     }
     const actualQty = Ui.parseQty(raw, -1);
     if (actualQty < 0) {
-      Ui.applyValidationErrors(elAdjForm, { actualQty: 'Số đếm thực tế phải lớn hơn hoặc bằng 0.' });
+      Ui.applyValidationErrors(elAdjForm, { actualQty: 'Số đếm thực tế phải >= 0.' });
       return;
     }
 
@@ -419,31 +386,23 @@
         actualQty,
         note: elAdjNote.value.trim() || null,
       });
-
-      // Cập nhật lại tồn kho hiển thị ngay theo stockAfter backend trả về
       selectedAdjProduct.stockQty = Number(movement.stockAfter);
       elAdjSystemQty.textContent = `${Api.qty(movement.stockAfter)} ${selectedAdjProduct.unit}`;
       elAdjNote.value = '';
       updateAdjustDiffPreview();
-
       Ui.toast(`Đã lưu kiểm kê cho "${selectedAdjProduct.name}". Tồn mới: ${Api.qty(movement.stockAfter)}`, 'success');
       await Promise.all([loadMovements(selectedAdjProduct), loadLowStock(), searchForAdjust(), searchForReceipt()]);
     } catch (err) {
-      // Quy ước mục 3.2: NO_CHANGE -> thông báo nhẹ thay vì báo lỗi đỏ
-      if (err.code === 'NO_CHANGE') {
-        Ui.toast(Ui.errorMessage(err), 'info');
-      } else if (err.code === 'VALIDATION_ERROR') {
+      if (err.code === 'NO_CHANGE') Ui.toast(Ui.errorMessage(err), 'info');
+      else if (err.code === 'VALIDATION_ERROR') {
         Ui.applyValidationErrors(elAdjForm, err.details);
         Ui.toast(Ui.errorMessage(err), 'danger');
-      } else {
-        Ui.toast(Ui.errorMessage(err), 'danger');
-      }
+      } else Ui.toast(Ui.errorMessage(err), 'danger');
     } finally {
       elBtnSubmitAdjust.disabled = false;
     }
   }
 
-  /** Tải và hiển thị sổ kho (GET /api/inventory/movements?productId=...) của sản phẩm đang chọn. */
   async function loadMovements(prod) {
     if (!prod) return;
     elMovementsCard.classList.remove('d-none');
@@ -454,20 +413,20 @@
     try {
       const list = await Api.get(`/api/inventory/movements?productId=${prod.id}`);
       if (list.length === 0) {
-        elMovementsRows.innerHTML = '<tr><td colspan="5" class="text-center py-3 text-muted">Chưa có biến động nào trong sổ kho.</td></tr>';
+        elMovementsRows.innerHTML = '<tr><td colspan="5" class="text-center py-3 text-muted">Chưa có biến động nào.</td></tr>';
         elMovementsCards.innerHTML = '<div class="text-center py-3 text-muted">Chưa có biến động nào.</div>';
         return;
       }
 
       elMovementsRows.innerHTML = list.map((m) => {
         const change = Number(m.quantityChange);
-        const changeCls = change > 0 ? 'text-success fw-bold' : (change < 0 ? 'text-danger fw-bold' : '');
-        const changeStr = (change > 0 ? '+' : '') + Api.qty(change);
+        const cls = change > 0 ? 'text-success fw-bold' : (change < 0 ? 'text-danger fw-bold' : '');
+        const str = (change > 0 ? '+' : '') + Api.qty(change);
         return `
           <tr>
             <td class="text-nowrap">${Ui.formatDateTime(m.createdAt)}</td>
             <td>${Ui.movementTypeBadge(m.type)}</td>
-            <td class="money ${changeCls}">${changeStr}</td>
+            <td class="money ${cls}">${str}</td>
             <td class="money fw-bold">${Api.qty(m.stockAfter)}</td>
             <td class="small text-muted">${Ui.esc(m.note || '-')}</td>
           </tr>`;
@@ -475,8 +434,8 @@
 
       elMovementsCards.innerHTML = list.map((m) => {
         const change = Number(m.quantityChange);
-        const changeCls = change > 0 ? 'text-success fw-bold' : (change < 0 ? 'text-danger fw-bold' : '');
-        const changeStr = (change > 0 ? '+' : '') + Api.qty(change);
+        const cls = change > 0 ? 'text-success fw-bold' : (change < 0 ? 'text-danger fw-bold' : '');
+        const str = (change > 0 ? '+' : '') + Api.qty(change);
         return `
           <div class="mobile-card">
             <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
@@ -484,7 +443,7 @@
               <span class="small text-muted">${Ui.formatDateTime(m.createdAt)}</span>
             </div>
             <div class="d-flex justify-content-between align-items-center">
-              <span>Thay đổi: <span class="${changeCls}">${changeStr}</span></span>
+              <span>Thay đổi: <span class="${cls}">${str}</span></span>
               <span>Tồn sau: <strong>${Api.qty(m.stockAfter)}</strong></span>
             </div>
             ${m.note ? `<div class="small text-muted mt-1">${Ui.esc(m.note)}</div>` : ''}
@@ -496,8 +455,6 @@
   }
 
   // ==================== GẮN SỰ KIỆN ====================
-
-  // Tab 1: Làm mới & bấm nút "Nhập hàng" ở 1 sản phẩm sắp hết -> chuyển sang tab Nhập hàng
   document.getElementById('btn-refresh-low').addEventListener('click', loadLowStock);
   [elLowRows, elLowCards].forEach((el) => {
     el.addEventListener('click', (e) => {
@@ -506,21 +463,15 @@
       const prod = lowStockList.find((p) => p.id === Number(btn.dataset.quickImport));
       if (!prod) return;
       addProductToReceipt(prod);
-      // Chuyển ngay sang tab Nhập hàng
       bootstrap.Tab.getOrCreateInstance(document.getElementById('tab-receipt-btn')).show();
     });
   });
 
-  // Tab 2: Tìm kiếm, thêm, sửa, xoá món & lưu phiếu nhập
-  elRecSearchQ.addEventListener('input', () => {
-    clearTimeout(recSearchTimer);
-    recSearchTimer = setTimeout(searchForReceipt, 250);
-  });
+  elRecSearchQ.addEventListener('input', () => { clearTimeout(recSearchTimer); recSearchTimer = setTimeout(searchForReceipt, 250); });
   elRecSearchResults.addEventListener('click', (e) => {
     const item = e.target.closest('[data-rec-add]');
     if (!item) return;
-    const prod = recSearchResults.find((p) => p.id === Number(item.dataset.recAdd));
-    addProductToReceipt(prod);
+    addProductToReceipt(recSearchResults.find((p) => p.id === Number(item.dataset.recAdd)));
   });
   elRecItems.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-rec-remove]');
@@ -563,11 +514,7 @@
   elBtnSubmitReceipt.addEventListener('click', submitReceipt);
   document.getElementById('btn-refresh-receipts').addEventListener('click', loadRecentReceipts);
 
-  // Tab 3: Kiểm kê & xem sổ kho
-  elAdjSearchQ.addEventListener('input', () => {
-    clearTimeout(adjSearchTimer);
-    adjSearchTimer = setTimeout(searchForAdjust, 250);
-  });
+  elAdjSearchQ.addEventListener('input', () => { clearTimeout(adjSearchTimer); adjSearchTimer = setTimeout(searchForAdjust, 250); });
   elAdjSearchResults.addEventListener('click', (e) => {
     const item = e.target.closest('[data-adj-select]');
     if (!item) return;
@@ -580,16 +527,17 @@
     if (selectedAdjProduct) loadMovements(selectedAdjProduct);
   });
 
-  // ==================== KHỞI CHẠY TRANG ====================
+  // ==================== KHỞI CHẠY ====================
   async function init() {
+    const me = await Ui.ready();
+    if (me.role === 'ADMIN') return;
+    isOwner = me.role === 'OWNER';
+
+    renderReceiptItems();
     try {
-      await Promise.all([
-        loadLowStock(),
-        loadSuppliers(),
-        searchForReceipt(),
-        loadRecentReceipts(),
-        searchForAdjust(),
-      ]);
+      const jobs = [loadLowStock(), loadSuppliers(), searchForReceipt(), loadRecentReceipts()];
+      if (isOwner) jobs.push(searchForAdjust());
+      await Promise.all(jobs);
     } catch (err) {
       Ui.toast(Ui.errorMessage(err), 'danger');
     }

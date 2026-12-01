@@ -1,268 +1,449 @@
 /**
  * FILE: static/js/reports.js
- * THUỘC MODULE: Báo cáo doanh thu (màn hình reports.html).
+ * THUỘC MODULE: Báo cáo kinh doanh – CHỈ OWNER (mục 4.9, 5.4 & mục 7 #5).
  * AI GỌI NÓ: static/reports.html.
  *
  * CÔNG DỤNG:
- * - Chọn kỳ nhanh (Hôm nay / Tuần này / Tháng này / Tuỳ chọn) + gộp theo Ngày / Tuần / Tháng.
- * - Gọi GET /api/reports/revenue thông qua Ui.runWithOwnerPin (bọc Api.withOwnerPin).
- * - Vẽ biểu đồ cột bằng Chart.js và hiển thị bảng số liệu + dòng tổng.
- * - Cho phép chủ quán bấm "Khoá báo cáo" (POST /api/owner/lock) khi rời máy.
+ * - Không còn dùng Api.withOwnerPin hay /api/owner/* (bảo vệ bằng vai trò OWNER từ D15).
+ * - Quản lý 4 tab báo cáo thật:
+ *     1. Doanh thu      -> GET /api/reports/revenue
+ *     2. Bán chạy       -> GET /api/reports/best-sellers
+ *     3. Bán chậm       -> GET /api/reports/slow-moving
+ *     4. Lợi nhuận gộp  -> GET /api/reports/gross-profit
  */
 (() => {
-  // Giữ đối tượng biểu đồ Chart.js hiện tại để huỷ (destroy) trước khi vẽ lại, tránh chồng hình
-  let chartInstance = null;
+  let revChart = null;
+  let profitChart = null;
+  // Ghi nhớ tab nào đã tải lần đầu để khi bấm chuyển tab sẽ tự nạp số liệu ngay
+  const loadedTabs = { rev: false, best: false, slow: false, profit: false };
 
-  // Tham chiếu DOM
-  const elFrom = document.getElementById('rep-from');
-  const elTo = document.getElementById('rep-to');
-  const elGroup = document.getElementById('rep-group');
-  const elFilterForm = document.getElementById('report-filter-form');
-  const elBtnLock = document.getElementById('btn-lock-owner');
-  const elLockedBox = document.getElementById('rep-locked-box');
-  const elLockedMsg = document.getElementById('rep-locked-msg');
-  const elContent = document.getElementById('rep-content');
-  const elTotalRevenue = document.getElementById('rep-total-revenue');
-  const elTotalOrders = document.getElementById('rep-total-orders');
-  const elChartCard = document.getElementById('rep-chart-card');
-  const elRows = document.getElementById('rep-rows');
-  const elFoot = document.getElementById('rep-foot');
-  const presetBtns = document.querySelectorAll('[data-preset]');
-
-  /**
-   * Tính ngày đầu tuần (Thứ Hai) của ngày truyền vào – khớp quy ước tuần của backend (mục 4.9).
-   * Ví dụ: Chủ nhật 29/11/2026 -> Thứ Hai 23/11/2026.
-   */
+  /** Tính ngày Thứ Hai đầu tuần (khớp quy ước tuần của backend). */
   function startOfWeek(d = new Date()) {
     const copy = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-    // getDay(): 0 = Chủ nhật, 1 = Thứ Hai ... 6 = Thứ Bảy
-    const diff = (copy.getDay() + 6) % 7;
-    copy.setDate(copy.getDate() - diff);
+    copy.setDate(copy.getDate() - ((copy.getDay() + 6) % 7));
     return copy;
   }
 
-  /** Áp dụng một bộ chọn kỳ nhanh (today / week / month / custom). */
-  function applyPreset(preset) {
-    const now = new Date();
-    const todayIso = Ui.toIsoDate(now);
+  /** Tính ngày cách hôm nay N ngày về trước. */
+  function daysAgo(n) {
+    const d = new Date();
+    d.setDate(d.getDate() - n);
+    return d;
+  }
 
-    presetBtns.forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.preset === preset);
-    });
+  /** Rút gọn số tiền trục tung cho biểu đồ dễ nhìn trên điện thoại (2.000.000 -> "2 tr"). */
+  function shortVndTick(value) {
+    const v = Number(value);
+    if (Math.abs(v) >= 1_000_000) return (v / 1_000_000).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' tr';
+    if (Math.abs(v) >= 1_000) return (v / 1_000).toLocaleString('vi-VN') + 'k';
+    return String(v);
+  }
+
+  // ==================== TAB 1: DOANH THU ====================
+  const elRevFrom = document.getElementById('rev-from');
+  const elRevTo = document.getElementById('rev-to');
+  const elRevGroup = document.getElementById('rev-group');
+  const revPresetBtns = document.querySelectorAll('[data-rev-preset]');
+
+  function applyRevPreset(preset) {
+    const now = new Date();
+    const today = Ui.toIsoDate(now);
+    revPresetBtns.forEach((b) => b.classList.toggle('active', b.dataset.revPreset === preset));
 
     if (preset === 'today') {
-      elFrom.value = todayIso;
-      elTo.value = todayIso;
-      elGroup.value = 'DAY';
+      elRevFrom.value = today; elRevTo.value = today; elRevGroup.value = 'DAY';
     } else if (preset === 'week') {
-      elFrom.value = Ui.toIsoDate(startOfWeek(now));
-      elTo.value = todayIso;
-      elGroup.value = 'DAY';
+      elRevFrom.value = Ui.toIsoDate(startOfWeek(now)); elRevTo.value = today; elRevGroup.value = 'DAY';
     } else if (preset === 'month') {
-      const firstOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-      elFrom.value = Ui.toIsoDate(firstOfMonth);
-      elTo.value = todayIso;
-      elGroup.value = 'DAY';
+      elRevFrom.value = Ui.toIsoDate(new Date(now.getFullYear(), now.getMonth(), 1));
+      elRevTo.value = today; elRevGroup.value = 'DAY';
     } else {
-      // Tuỳ chọn: giữ nguyên ngày đang chọn và đưa con trỏ vào ô "Từ ngày"
-      elFrom.focus();
+      elRevFrom.focus();
     }
   }
 
-  /**
-   * Tải báo cáo doanh thu từ GET /api/reports/revenue.
-   * Bọc trong Ui.runWithOwnerPin (gọi Api.withOwnerPin) để tự hỏi PIN khi phiên chưa mở khoá.
-   */
-  async function loadRevenueReport() {
-    // Bước 1: Kiểm tra ngày hợp lệ
-    if (!elFrom.value || !elTo.value) {
-      Ui.toast('Vui lòng chọn đầy đủ ngày bắt đầu và ngày kết thúc.', 'warning');
-      return;
-    }
-    if (elTo.value < elFrom.value) {
+  async function loadRevenue() {
+    if (elRevTo.value < elRevFrom.value) {
       Ui.toast('Ngày kết thúc không được trước ngày bắt đầu.', 'warning');
       return;
     }
-
-    const params = new URLSearchParams({
-      from: elFrom.value,
-      to: elTo.value,
-      groupBy: elGroup.value,
-    });
-
-    const btnView = document.getElementById('btn-view-report');
-    btnView.disabled = true;
-
+    const params = new URLSearchParams({ from: elRevFrom.value, to: elRevTo.value, groupBy: elRevGroup.value });
     try {
-      // Bước 2: Gọi API báo cáo (nếu backend trả 403 PIN_REQUIRED -> Api.withOwnerPin tự hỏi PIN & thử lại)
-      const data = await Ui.runWithOwnerPin(() => Api.get('/api/reports/revenue?' + params.toString()));
+      const data = await Api.get('/api/reports/revenue?' + params);
+      loadedTabs.rev = true;
+      const rows = data.rows || [];
 
-      // Bước 3: Mở thành công -> hiện nút khoá, ẩn khung khoá, vẽ số liệu + biểu đồ
-      elLockedBox.classList.add('d-none');
-      elContent.classList.remove('d-none');
-      elBtnLock.classList.remove('d-none');
-      renderReport(data);
-    } catch (err) {
-      if (err.code === 'PIN_REQUIRED' || err.code === 'PIN_INVALID' || err.code === 'PIN_BLOCKED') {
-        elContent.classList.add('d-none');
-        elLockedBox.classList.remove('d-none');
-        elLockedMsg.textContent = Ui.errorMessage(err);
+      document.getElementById('rev-total-revenue').textContent = Api.money(data.totalRevenue);
+      document.getElementById('rev-total-orders').textContent = `${data.totalOrders} đơn`;
+
+      const tbody = document.getElementById('rev-rows');
+      const tfoot = document.getElementById('rev-foot');
+      if (rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="3" class="text-center py-4 text-muted">Không có đơn hoàn thành nào trong kỳ này.</td></tr>';
+        tfoot.innerHTML = '';
+      } else {
+        tbody.innerHTML = rows.map((r) => `
+          <tr>
+            <td class="fw-semibold">${Ui.esc(r.label)}</td>
+            <td class="money">${r.orderCount}</td>
+            <td class="money fw-bold text-primary">${Api.money(r.revenue)}</td>
+          </tr>`).join('');
+        tfoot.innerHTML = `
+          <tr>
+            <td>TỔNG CỘNG</td>
+            <td class="money">${data.totalOrders}</td>
+            <td class="money text-primary fs-5">${Api.money(data.totalRevenue)}</td>
+          </tr>`;
       }
+
+      if (revChart) { revChart.destroy(); revChart = null; }
+      const chartCard = document.getElementById('rev-chart-card');
+      if (typeof window.Chart === 'undefined' || rows.length === 0) {
+        chartCard.classList.add('d-none');
+      } else {
+        chartCard.classList.remove('d-none');
+        revChart = new window.Chart(document.getElementById('revenueChart').getContext('2d'), {
+          type: 'bar',
+          data: {
+            labels: rows.map((r) => r.label),
+            datasets: [{
+              label: 'Doanh thu (đ)',
+              data: rows.map((r) => Number(r.revenue || 0)),
+              backgroundColor: 'rgba(15, 76, 129, 0.82)',
+              borderColor: '#0f4c81',
+              borderWidth: 1,
+              borderRadius: 6,
+            }],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  label: (ctx) => {
+                    const r = rows[ctx.dataIndex];
+                    return `Doanh thu: ${Api.money(r.revenue)} (${r.orderCount} đơn)`;
+                  },
+                },
+              },
+            },
+            scales: { y: { beginAtZero: true, ticks: { callback: shortVndTick } } },
+          },
+        });
+      }
+    } catch (err) {
       Ui.toast(Ui.errorMessage(err), 'danger');
-    } finally {
-      btnView.disabled = false;
     }
   }
 
-  /** Vẽ thẻ tổng, bảng chi tiết + dòng tổng, và biểu đồ cột Chart.js. */
-  function renderReport(data) {
-    const rows = Array.isArray(data.rows) ? data.rows : [];
-    elTotalRevenue.textContent = Api.money(data.totalRevenue);
-    elTotalOrders.textContent = `${data.totalOrders} đơn`;
+  // ==================== TAB 2: HÀNG BÁN CHẠY ====================
+  const elBestFrom = document.getElementById('best-from');
+  const elBestTo = document.getElementById('best-to');
+  const elBestLimit = document.getElementById('best-limit');
+  const bestPresetBtns = document.querySelectorAll('[data-best-preset]');
 
-    // Vẽ bảng số liệu
-    if (rows.length === 0) {
-      elRows.innerHTML = '<tr><td colspan="3" class="text-center py-4 text-muted">Không có đơn hoàn thành nào trong khoảng thời gian này.</td></tr>';
-      elFoot.innerHTML = '';
-    } else {
-      elRows.innerHTML = rows.map((r) => `
-        <tr>
-          <td class="fw-semibold">${Ui.esc(r.label)}</td>
-          <td class="money">${r.orderCount}</td>
-          <td class="money fw-bold text-primary">${Api.money(r.revenue)}</td>
-        </tr>`).join('');
-
-      elFoot.innerHTML = `
-        <tr>
-          <td>TỔNG CỘNG</td>
-          <td class="money">${data.totalOrders}</td>
-          <td class="money text-primary fs-5">${Api.money(data.totalRevenue)}</td>
-        </tr>`;
-    }
-
-    // Vẽ biểu đồ cột bằng Chart.js (nếu tải được thư viện từ CDN và có ít nhất 1 dòng dữ liệu)
-    renderChart(rows);
+  function applyBestPreset(preset) {
+    const now = new Date();
+    const today = Ui.toIsoDate(now);
+    bestPresetBtns.forEach((b) => b.classList.toggle('active', b.dataset.bestPreset === preset));
+    if (preset === 'week') elBestFrom.value = Ui.toIsoDate(startOfWeek(now));
+    else if (preset === '60days') elBestFrom.value = Ui.toIsoDate(daysAgo(60));
+    else elBestFrom.value = Ui.toIsoDate(new Date(now.getFullYear(), now.getMonth(), 1));
+    elBestTo.value = today;
   }
 
-  /** Vẽ biểu đồ cột doanh thu bằng Chart.js, tự co giãn theo màn hình điện thoại. */
-  function renderChart(rows) {
-    if (chartInstance) {
-      chartInstance.destroy();
-      chartInstance = null;
-    }
-
-    // Nếu không có dữ liệu hoặc mạng ngoại tuyến không tải được Chart.js -> ẩn khung biểu đồ
-    if (typeof window.Chart === 'undefined' || rows.length === 0) {
-      elChartCard.classList.add('d-none');
+  async function loadBestSellers() {
+    if (elBestTo.value < elBestFrom.value) {
+      Ui.toast('Ngày kết thúc không được trước ngày bắt đầu.', 'warning');
       return;
     }
-
-    elChartCard.classList.remove('d-none');
-    const ctx = document.getElementById('revenueChart').getContext('2d');
-    chartInstance = new window.Chart(ctx, {
-      type: 'bar',
-      data: {
-        labels: rows.map((r) => r.label),
-        datasets: [
-          {
-            label: 'Doanh thu (đ)',
-            data: rows.map((r) => Number(r.revenue || 0)),
-            backgroundColor: 'rgba(13, 110, 253, 0.78)',
-            borderColor: '#0d6efd',
-            borderWidth: 1,
-            borderRadius: 6,
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            callbacks: {
-              // Hiển thị số tiền có dấu chấm nghìn + chữ "đ" và số đơn trong chú thích khi chạm vào cột
-              label: (context) => {
-                const row = rows[context.dataIndex];
-                return `Doanh thu: ${Api.money(row.revenue)} (${row.orderCount} đơn)`;
-              },
-            },
-          },
-        },
-        scales: {
-          y: {
-            beginAtZero: true,
-            ticks: {
-              // Rút gọn trục tung cho gọn trên màn hình điện thoại (ví dụ 2.000.000 -> "2 tr")
-              callback: (value) => {
-                const v = Number(value);
-                if (v >= 1_000_000) return (v / 1_000_000).toLocaleString('vi-VN') + ' tr';
-                if (v >= 1_000) return (v / 1_000).toLocaleString('vi-VN') + 'k';
-                return String(v);
-              },
-            },
-          },
-        },
-      },
+    const rankBy = document.querySelector('input[name="bestRankBy"]:checked')?.value || 'QUANTITY';
+    const params = new URLSearchParams({
+      from: elBestFrom.value,
+      to: elBestTo.value,
+      limit: elBestLimit.value,
+      rankBy,
     });
+    try {
+      const data = await Api.get('/api/reports/best-sellers?' + params);
+      loadedTabs.best = true;
+      const rows = data.rows || [];
+      const tbody = document.getElementById('best-rows');
+      const cards = document.getElementById('best-cards');
+
+      if (rows.length === 0) {
+        const empty = '<div class="text-center py-4 text-muted">Không có dữ liệu bán hàng trong kỳ này.</div>';
+        tbody.innerHTML = `<tr><td colspan="5">${empty}</td></tr>`;
+        cards.innerHTML = `<div class="card">${empty}</div>`;
+        return;
+      }
+
+      const rankBadge = (rank) => {
+        const cls = rank <= 3 ? `rank-${rank}` : 'rank-other';
+        return `<span class="rank-badge ${cls}">#${rank}</span>`;
+      };
+
+      tbody.innerHTML = rows.map((r) => `
+        <tr>
+          <td>${rankBadge(r.rank)}</td>
+          <td class="fw-bold">${Ui.esc(r.productName)} <span class="small fw-normal text-muted">(${Ui.esc(r.unit)})</span></td>
+          <td class="money ${rankBy === 'QUANTITY' ? 'fw-bold text-success fs-5' : ''}">${Api.qty(r.quantitySold)} ${Ui.esc(r.unit)}</td>
+          <td class="money">${r.orderCount} đơn</td>
+          <td class="money ${rankBy === 'REVENUE' ? 'fw-bold text-primary fs-5' : 'fw-semibold'}">${Api.money(r.revenue)}</td>
+        </tr>`).join('');
+
+      cards.innerHTML = rows.map((r) => `
+        <div class="mobile-card">
+          <div class="d-flex align-items-start gap-2 mb-2">
+            ${rankBadge(r.rank)}
+            <div class="min-w-0 flex-fill">
+              <div class="fw-bold lh-sm">${Ui.esc(r.productName)}</div>
+              <div class="small text-muted">${r.orderCount} đơn hàng</div>
+            </div>
+          </div>
+          <div class="d-flex justify-content-between align-items-center pt-2 border-top small">
+            <span>Đã bán: <strong class="text-success">${Api.qty(r.quantitySold)} ${Ui.esc(r.unit)}</strong></span>
+            <span>Doanh thu: <strong class="text-primary">${Api.money(r.revenue)}</strong></span>
+          </div>
+        </div>`).join('');
+    } catch (err) {
+      Ui.toast(Ui.errorMessage(err), 'danger');
+    }
   }
 
-  /** Khoá lại quyền xem báo cáo ngay lập tức (POST /api/owner/lock – mục 4.2). */
-  async function lockOwnerPin() {
+  // ==================== TAB 3: HÀNG BÁN CHẬM ====================
+  const elSlowDays = document.getElementById('slow-days');
+  const slowPresetBtns = document.querySelectorAll('[data-slow-days]');
+
+  async function loadSlowMoving() {
+    const days = Ui.parseMoney(elSlowDays.value, 30);
+    if (days < 1 || days > 3650) {
+      Ui.toast('Số ngày phải từ 1 trở lên.', 'warning');
+      return;
+    }
     try {
-      await Api.post('/api/owner/lock');
-      elContent.classList.add('d-none');
-      elBtnLock.classList.add('d-none');
-      elLockedBox.classList.remove('d-none');
-      elLockedMsg.textContent = 'Đã khoá báo cáo. Bấm nút bên dưới để nhập lại PIN khi cần xem.';
-      Ui.toast('Đã khoá báo cáo.', 'info');
+      const data = await Api.get(`/api/reports/slow-moving?days=${days}`);
+      loadedTabs.slow = true;
+      const rows = data.rows || [];
+
+      document.getElementById('slow-total-value').textContent = Api.money(data.totalStockValue);
+      document.getElementById('slow-total-count').textContent = `${rows.length} mặt hàng`;
+
+      const tbody = document.getElementById('slow-rows');
+      const cards = document.getElementById('slow-cards');
+
+      if (rows.length === 0) {
+        const empty = `<div class="text-center py-4 text-success fw-semibold"><i class="bi bi-check-circle-fill me-2"></i>Không có mặt hàng nào tồn đọng quá ${days} ngày.</div>`;
+        tbody.innerHTML = `<tr><td colspan="6">${empty}</td></tr>`;
+        cards.innerHTML = `<div class="card">${empty}</div>`;
+        return;
+      }
+
+      const staleBadge = (r) => {
+        if (r.daysSinceLastSale === null || r.daysSinceLastSale === undefined) {
+          return '<span class="badge bg-danger">Chưa bán lần nào</span>';
+        }
+        return `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">${r.daysSinceLastSale} ngày chưa bán</span>
+                <div class="small text-muted mt-1">${Ui.formatDateTime(r.lastSoldAt)}</div>`;
+      };
+
+      tbody.innerHTML = rows.map((r) => `
+        <tr>
+          <td>
+            <div class="fw-bold">${Ui.esc(r.name)}</div>
+            <div class="small text-muted">${Ui.esc(r.code || '')}</div>
+          </td>
+          <td>${Ui.esc(r.categoryName)}</td>
+          <td class="money fw-bold">${Api.qty(r.stockQty)} ${Ui.esc(r.unit)}</td>
+          <td class="money text-muted">${Api.money(r.costPrice)}</td>
+          <td class="money fw-bold text-danger">${Api.money(r.stockValue)}</td>
+          <td>${staleBadge(r)}</td>
+        </tr>`).join('');
+
+      cards.innerHTML = rows.map((r) => `
+        <div class="mobile-card ${r.daysSinceLastSale === null ? 'row-out' : 'row-low'}">
+          <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+            <div class="min-w-0">
+              <div class="fw-bold">${Ui.esc(r.name)}</div>
+              <div class="small text-muted">${Ui.esc(r.categoryName)} · Tồn: <strong>${Api.qty(r.stockQty)} ${Ui.esc(r.unit)}</strong></div>
+            </div>
+            <div class="text-end flex-shrink-0">
+              <div class="small text-muted">Vốn đọng</div>
+              <div class="fw-bold text-danger money">${Api.money(r.stockValue)}</div>
+            </div>
+          </div>
+          <div class="pt-2 mt-1 border-top">${staleBadge(r)}</div>
+        </div>`).join('');
+    } catch (err) {
+      Ui.toast(Ui.errorMessage(err), 'danger');
+    }
+  }
+
+  // ==================== TAB 4: LỢI NHUẬN GỘP ====================
+  const elProfitFrom = document.getElementById('profit-from');
+  const elProfitTo = document.getElementById('profit-to');
+  const elProfitGroup = document.getElementById('profit-group');
+  const profitPresetBtns = document.querySelectorAll('[data-profit-preset]');
+
+  function applyProfitPreset(preset) {
+    const now = new Date();
+    const today = Ui.toIsoDate(now);
+    profitPresetBtns.forEach((b) => b.classList.toggle('active', b.dataset.profitPreset === preset));
+    if (preset === 'week') {
+      elProfitFrom.value = Ui.toIsoDate(startOfWeek(now)); elProfitTo.value = today; elProfitGroup.value = 'DAY';
+    } else if (preset === 'month') {
+      elProfitFrom.value = Ui.toIsoDate(new Date(now.getFullYear(), now.getMonth(), 1));
+      elProfitTo.value = today; elProfitGroup.value = 'DAY';
+    } else if (preset === '60days') {
+      elProfitFrom.value = Ui.toIsoDate(daysAgo(60)); elProfitTo.value = today; elProfitGroup.value = 'MONTH';
+    } else {
+      elProfitFrom.focus();
+    }
+  }
+
+  async function loadGrossProfit() {
+    if (elProfitTo.value < elProfitFrom.value) {
+      Ui.toast('Ngày kết thúc không được trước ngày bắt đầu.', 'warning');
+      return;
+    }
+    const params = new URLSearchParams({
+      from: elProfitFrom.value,
+      to: elProfitTo.value,
+      groupBy: elProfitGroup.value,
+    });
+    try {
+      const data = await Api.get('/api/reports/gross-profit?' + params);
+      loadedTabs.profit = true;
+      const rows = data.rows || [];
+
+      document.getElementById('profit-total-rev').textContent = Api.money(data.totalRevenue);
+      document.getElementById('profit-total-cost').textContent = Api.money(data.totalCost);
+      document.getElementById('profit-total-gross').textContent = Api.money(data.totalGrossProfit);
+      document.getElementById('profit-total-margin').textContent = `${Number(data.marginPercent || 0).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%`;
+
+      const tbody = document.getElementById('profit-rows');
+      const tfoot = document.getElementById('profit-foot');
+      if (rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted">Không có đơn hoàn thành nào trong kỳ này.</td></tr>';
+        tfoot.innerHTML = '';
+      } else {
+        tbody.innerHTML = rows.map((r) => `
+          <tr>
+            <td class="fw-semibold">${Ui.esc(r.label)}</td>
+            <td class="money">${Api.money(r.revenue)}</td>
+            <td class="money text-muted">${Api.money(r.cost)}</td>
+            <td class="money fw-bold text-success">${Api.money(r.grossProfit)}</td>
+            <td class="money fw-semibold">${Number(r.marginPercent || 0).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%</td>
+          </tr>`).join('');
+        tfoot.innerHTML = `
+          <tr>
+            <td>TỔNG CỘNG</td>
+            <td class="money">${Api.money(data.totalRevenue)}</td>
+            <td class="money">${Api.money(data.totalCost)}</td>
+            <td class="money text-success fs-5">${Api.money(data.totalGrossProfit)}</td>
+            <td class="money text-success">${Number(data.marginPercent || 0).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%</td>
+          </tr>`;
+      }
+
+      if (profitChart) { profitChart.destroy(); profitChart = null; }
+      const chartCard = document.getElementById('profit-chart-card');
+      if (typeof window.Chart === 'undefined' || rows.length === 0) {
+        chartCard.classList.add('d-none');
+      } else {
+        chartCard.classList.remove('d-none');
+        profitChart = new window.Chart(document.getElementById('profitChart').getContext('2d'), {
+          type: 'bar',
+          data: {
+            labels: rows.map((r) => r.label),
+            datasets: [
+              {
+                label: 'Doanh thu (đ)',
+                data: rows.map((r) => Number(r.revenue || 0)),
+                backgroundColor: 'rgba(15, 76, 129, 0.78)',
+                borderRadius: 6,
+              },
+              {
+                label: 'Lãi gộp (đ)',
+                data: rows.map((r) => Number(r.grossProfit || 0)),
+                backgroundColor: 'rgba(13, 122, 95, 0.85)',
+                borderRadius: 6,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              tooltip: {
+                callbacks: {
+                  label: (ctx) => `${ctx.dataset.label}: ${Api.money(ctx.raw)}`,
+                },
+              },
+            },
+            scales: { y: { beginAtZero: true, ticks: { callback: shortVndTick } } },
+          },
+        });
+      }
     } catch (err) {
       Ui.toast(Ui.errorMessage(err), 'danger');
     }
   }
 
   // ==================== GẮN SỰ KIỆN ====================
+  // Tab 1: Doanh thu
+  revPresetBtns.forEach((b) => b.addEventListener('click', () => {
+    applyRevPreset(b.dataset.revPreset);
+    if (b.dataset.revPreset !== 'custom') loadRevenue();
+  }));
+  [elRevFrom, elRevTo].forEach((el) => el.addEventListener('change', () => {
+    revPresetBtns.forEach((b) => b.classList.toggle('active', b.dataset.revPreset === 'custom'));
+  }));
+  document.getElementById('rev-form').addEventListener('submit', (e) => { e.preventDefault(); loadRevenue(); });
 
-  presetBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const preset = btn.dataset.preset;
-      applyPreset(preset);
-      if (preset !== 'custom') {
-        loadRevenueReport();
-      }
-    });
-  });
+  // Tab 2: Bán chạy
+  bestPresetBtns.forEach((b) => b.addEventListener('click', () => {
+    applyBestPreset(b.dataset.bestPreset);
+    loadBestSellers();
+  }));
+  document.querySelectorAll('input[name="bestRankBy"]').forEach((r) => r.addEventListener('change', loadBestSellers));
+  elBestLimit.addEventListener('change', loadBestSellers);
+  document.getElementById('best-form').addEventListener('submit', (e) => { e.preventDefault(); loadBestSellers(); });
 
-  // Khi người dùng tự chỉnh ô ngày -> tự đánh dấu nút "Tuỳ chọn"
-  [elFrom, elTo].forEach((el) => {
-    el.addEventListener('change', () => {
-      presetBtns.forEach((btn) => btn.classList.toggle('active', btn.dataset.preset === 'custom'));
-    });
-  });
+  // Tab 3: Bán chậm
+  slowPresetBtns.forEach((b) => b.addEventListener('click', () => {
+    slowPresetBtns.forEach((x) => x.classList.toggle('active', x === b));
+    elSlowDays.value = b.dataset.slowDays;
+    loadSlowMoving();
+  }));
+  document.getElementById('slow-form').addEventListener('submit', (e) => { e.preventDefault(); loadSlowMoving(); });
 
-  elFilterForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    loadRevenueReport();
-  });
+  // Tab 4: Lợi nhuận gộp
+  profitPresetBtns.forEach((b) => b.addEventListener('click', () => {
+    applyProfitPreset(b.dataset.profitPreset);
+    if (b.dataset.profitPreset !== 'custom') loadGrossProfit();
+  }));
+  [elProfitFrom, elProfitTo].forEach((el) => el.addEventListener('change', () => {
+    profitPresetBtns.forEach((b) => b.classList.toggle('active', b.dataset.profitPreset === 'custom'));
+  }));
+  document.getElementById('profit-form').addEventListener('submit', (e) => { e.preventDefault(); loadGrossProfit(); });
 
-  document.getElementById('btn-unlock-retry').addEventListener('click', loadRevenueReport);
-  elBtnLock.addEventListener('click', lockOwnerPin);
+  // Nạp dữ liệu ngay lần đầu người dùng mở từng tab
+  document.getElementById('tab-best-btn').addEventListener('shown.bs.tab', () => { if (!loadedTabs.best) loadBestSellers(); });
+  document.getElementById('tab-slow-btn').addEventListener('shown.bs.tab', () => { if (!loadedTabs.slow) loadSlowMoving(); });
+  document.getElementById('tab-profit-btn').addEventListener('shown.bs.tab', () => { if (!loadedTabs.profit) loadGrossProfit(); });
 
-  // ==================== KHỞI CHẠY TRANG ====================
+  // ==================== KHỞI CHẠY ====================
   async function init() {
-    // Mặc định chọn "Tháng này" để ngay khi mở báo cáo demo sẽ có số liệu ngay
-    applyPreset('month');
-    try {
-      // Kiểm tra trạng thái mở khoá PIN trước (GET /api/me) để không bất ngờ bật hộp prompt nếu chưa mở
-      const me = await Api.get('/api/me');
-      if (me && me.ownerUnlocked) {
-        await loadRevenueReport();
-      } else {
-        elLockedBox.classList.remove('d-none');
-      }
-    } catch (err) {
-      Ui.toast(Ui.errorMessage(err), 'danger');
-    }
+    const me = await Ui.ready();
+    if (me.role !== 'OWNER') return; // layout.js tự chuyển người không phải OWNER về /
+
+    applyRevPreset('month');
+    applyBestPreset('month');
+    applyProfitPreset('60days');
+
+    await loadRevenue();
   }
 
   init();

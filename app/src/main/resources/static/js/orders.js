@@ -3,20 +3,17 @@
  * THUỘC MODULE: Đơn hàng (lịch sử đơn, chi tiết đơn, thu nợ, huỷ đơn).
  * AI GỌI NÓ: static/orders.html.
  *
- * CÔNG DỤNG:
- * - Lọc danh sách đơn (GET /api/orders?from=&to=&sellerId=&paymentStatus=&unpaidOnly=).
- * - Xem chi tiết đơn (GET /api/orders/{id}).
- * - Thu tiền nợ (PATCH /api/orders/{id}/payment): người dùng nhập "số tiền trả thêm",
- *   frontend tự cộng với paidAmount hiện tại để gửi lên TỔNG đã trả đúng quy ước mục 4.7.
- * - Huỷ đơn (POST /api/orders/{id}/cancel): hỏi xác nhận 2 lần, ghi rõ hàng sẽ được hoàn lại kho (mục 5.3).
+ * CÔNG DỤNG (cập nhật D15 – mục 4.6, 4.7, 5.3 & mục 7 #3):
+ * - Lọc đơn theo ngày, người bán (GET /api/sellers), trạng thái thanh toán, và nút nhanh "Đơn còn nợ" (unpaidOnly=true).
+ * - Xem chi tiết đơn (GET /api/orders/{id}) & thu tiền nợ (PATCH /api/orders/{id}/payment gửi TỔNG đã trả).
+ * - Nút "Huỷ đơn" CHỈ hiện với vai trò OWNER; hỏi xác nhận 2 lần ghi rõ hàng sẽ được trả lại kho.
  */
 (() => {
-  // Trạng thái bộ lọc & đơn đang mở
+  let isOwner = false;
   let orders = [];
   let unpaidOnlyMode = false;
   let currentOrder = null;
 
-  // Tham chiếu DOM
   const elFrom = document.getElementById('filter-from');
   const elTo = document.getElementById('filter-to');
   const elSeller = document.getElementById('filter-seller');
@@ -31,22 +28,17 @@
   const elOrderRows = document.getElementById('order-rows');
   const elOrderCards = document.getElementById('order-cards');
 
-  const detailModalEl = document.getElementById('orderDetailModal');
-  const detailModal = new bootstrap.Modal(detailModalEl);
+  const detailModal = new bootstrap.Modal(document.getElementById('orderDetailModal'));
   const elDetailTitle = document.getElementById('orderDetailTitle');
   const elDetailBody = document.getElementById('order-detail-body');
   const elDetailFooter = document.getElementById('order-detail-footer');
 
-  /**
-   * Tính ngày cách hôm nay đúng N tháng (dùng cho nút nhanh "Đơn còn nợ" lấy 3 tháng gần nhất).
-   */
   function monthsAgoIso(months) {
     const d = new Date();
     d.setMonth(d.getMonth() - months);
     return Ui.toIsoDate(d);
   }
 
-  /** Cập nhật giao diện báo hiệu đang bật/tắt chế độ lọc "Đơn còn nợ". */
   function syncUnpaidUi() {
     elUnpaidNotice.classList.toggle('d-none', !unpaidOnlyMode);
     elBtnQuickUnpaid.classList.toggle('btn-danger', unpaidOnlyMode);
@@ -54,24 +46,18 @@
     elPayStatus.disabled = unpaidOnlyMode;
   }
 
-  /** Tải danh sách đơn hàng theo bộ lọc hiện tại (GET /api/orders). */
   async function loadOrders() {
-    // Bước 1: Kiểm tra khoảng ngày hợp lệ
     if (elFrom.value && elTo.value && elTo.value < elFrom.value) {
       Ui.toast('Ngày kết thúc không được nhỏ hơn ngày bắt đầu.', 'warning');
       return;
     }
 
-    // Bước 2: Ghép các tham số truy vấn
     const params = new URLSearchParams();
     if (elFrom.value) params.set('from', elFrom.value);
     if (elTo.value) params.set('to', elTo.value);
     if (elSeller.value) params.set('sellerId', elSeller.value);
-    if (unpaidOnlyMode) {
-      params.set('unpaidOnly', 'true');
-    } else if (elPayStatus.value) {
-      params.set('paymentStatus', elPayStatus.value);
-    }
+    if (unpaidOnlyMode) params.set('unpaidOnly', 'true');
+    else if (elPayStatus.value) params.set('paymentStatus', elPayStatus.value);
 
     elOrderRows.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-muted">Đang tải danh sách đơn…</td></tr>';
     elOrderCards.innerHTML = '<div class="text-center py-4 text-muted">Đang tải danh sách đơn…</div>';
@@ -84,29 +70,22 @@
     }
   }
 
-  /**
-   * Vẽ danh sách đơn hàng:
-   * - Tính thanh tổng hợp (chỉ tính các đơn Hoàn thành để không cộng nhầm đơn đã huỷ).
-   * - Đơn CANCELLED hiện mờ, gạch ngang (mục 5.3).
-   */
   function renderOrders() {
-    // Tính tổng nhanh cho các đơn hoàn thành
     const completed = orders.filter((o) => o.status === 'COMPLETED');
     const totalSales = completed.reduce((s, o) => s + Number(o.totalAmount || 0), 0);
     const totalDebt = completed.reduce((s, o) => s + Math.max(0, Number(o.totalAmount || 0) - Number(o.paidAmount || 0)), 0);
 
-    elStatCount.textContent = `${orders.length}`;
+    elStatCount.textContent = String(orders.length);
     elStatTotal.textContent = Api.money(totalSales);
     elStatDebt.textContent = Api.money(totalDebt);
 
     if (orders.length === 0) {
       const empty = '<div class="text-center py-4 text-muted">Không có đơn hàng nào khớp bộ lọc.</div>';
       elOrderRows.innerHTML = `<tr><td colspan="8">${empty}</td></tr>`;
-      elOrderCards.innerHTML = `<div class="bg-white border rounded">${empty}</div>`;
+      elOrderCards.innerHTML = `<div class="card">${empty}</div>`;
       return;
     }
 
-    // Bảng trên PC
     elOrderRows.innerHTML = orders.map((o) => {
       const isCancelled = o.status === 'CANCELLED';
       const debt = Math.max(0, Number(o.totalAmount || 0) - Number(o.paidAmount || 0));
@@ -116,7 +95,7 @@
           <td class="text-nowrap">${Ui.formatDateTime(o.orderDate)}</td>
           <td>${Ui.esc(o.sellerName)}</td>
           <td>${Ui.esc(o.customerName || 'Khách lẻ')}</td>
-          <td class="money fw-bold cancel-strike">${Api.money(o.totalAmount)}</td>
+          <td class="money fw-bold text-primary cancel-strike">${Api.money(o.totalAmount)}</td>
           <td class="money">
             <div>${Api.money(o.paidAmount)}</div>
             ${!isCancelled && debt > 0 ? `<div class="small text-danger fw-bold">Nợ: ${Api.money(debt)}</div>` : ''}
@@ -129,7 +108,6 @@
         </tr>`;
     }).join('');
 
-    // Thẻ trên điện thoại (< 768px)
     elOrderCards.innerHTML = orders.map((o) => {
       const isCancelled = o.status === 'CANCELLED';
       const debt = Math.max(0, Number(o.totalAmount || 0) - Number(o.paidAmount || 0));
@@ -155,11 +133,6 @@
     }).join('');
   }
 
-  /**
-   * Mở hộp chi tiết đơn hàng (GET /api/orders/{id}).
-   *
-   * @param orderId ID đơn hàng
-   */
   async function openOrderDetail(orderId) {
     elDetailTitle.textContent = 'Đang tải đơn hàng…';
     elDetailBody.innerHTML = '<div class="text-center py-4 text-muted">Đang tải chi tiết đơn…</div>';
@@ -175,16 +148,11 @@
     }
   }
 
-  /**
-   * Vẽ toàn bộ nội dung chi tiết đơn hàng, khu vực Thu tiền nợ và nút Huỷ đơn (nếu chưa huỷ).
-   */
   function renderOrderDetail(o) {
     const isCancelled = o.status === 'CANCELLED';
     const remaining = Number(o.remainingAmount || 0);
-
     elDetailTitle.textContent = `Đơn ${o.code}`;
 
-    // Phần danh sách các món trong đơn
     const itemsHtml = (o.items || []).map((it) => {
       const priceEdited = Number(it.unitPrice) !== Number(it.listPrice);
       return `
@@ -200,14 +168,13 @@
         </div>`;
     }).join('');
 
-    // Form thu thêm tiền nợ (chỉ dựng sẵn khi đơn chưa huỷ và còn nợ > 0)
     const collectFormHtml = (!isCancelled && remaining > 0) ? `
       <div id="collect-debt-box" class="card border-success mt-3 d-none">
-        <div class="card-body bg-success-subtle bg-opacity-25">
-          <h6 class="fw-bold text-success mb-2">Thu thêm tiền nợ cho đơn ${Ui.esc(o.code)}</h6>
+        <div class="card-body" style="background: var(--brand-accent-soft);">
+          <h6 class="fw-bold text-success mb-2"><i class="bi bi-cash-coin me-1"></i>Thu thêm tiền nợ – ${Ui.esc(o.code)}</h6>
           <div class="mb-2">
-            <div class="d-flex justify-content-between align-items-center mb-1">
-              <label class="form-label fw-semibold mb-0" for="collect-extra-amount">Số tiền khách trả thêm lần này (đ)</label>
+            <div class="d-flex justify-content-between align-items-center mb-1 gap-2">
+              <label class="form-label fw-semibold mb-0" for="collect-extra-amount">Số tiền khách trả thêm (đ)</label>
               <button type="button" class="btn btn-outline-success btn-sm" id="btn-collect-all">Trả hết nợ</button>
             </div>
             <input type="text" inputmode="numeric" class="form-control form-control-lg text-end fw-bold"
@@ -217,10 +184,10 @@
           <div class="mb-3">
             <label class="form-label fw-semibold mb-1" for="collect-note">Ghi chú thu nợ (không bắt buộc)</label>
             <input type="text" class="form-control" id="collect-note" maxlength="500"
-                   value="${Ui.esc(o.note || '')}" placeholder="Ví dụ: Đã trả thêm ngày…">
+                   value="${Ui.esc(o.note || '')}" placeholder="Ví dụ: Đã trả hết ngày…">
           </div>
           <div class="d-flex gap-2">
-            <button type="button" class="btn btn-outline-secondary flex-fill" id="btn-cancel-collect">Đóng ô thu tiền</button>
+            <button type="button" class="btn btn-outline-secondary flex-fill" id="btn-cancel-collect">Đóng ô thu</button>
             <button type="button" class="btn btn-success fw-bold flex-fill" id="btn-confirm-collect">Xác nhận thu tiền</button>
           </div>
         </div>
@@ -228,7 +195,6 @@
 
     elDetailBody.innerHTML = `
       <div class="${isCancelled ? 'order-cancelled' : ''}">
-        <!-- Huy hiệu trạng thái -->
         <div class="d-flex flex-wrap gap-2 mb-3">
           ${Ui.orderStatusBadge(o.status)}
           ${!isCancelled ? Ui.paymentStatusBadge(o.paymentStatus) : ''}
@@ -237,8 +203,7 @@
 
         ${isCancelled ? '<div class="alert alert-secondary py-2 fw-semibold">Đơn hàng này đã bị huỷ và hàng đã được hoàn lại kho.</div>' : ''}
 
-        <!-- Thông tin chung -->
-        <div class="bg-light border rounded p-3 mb-3 small">
+        <div class="bg-light border rounded-3 p-3 mb-3 small">
           <div class="row g-1">
             <div class="col-12 col-sm-6">Thời gian: <strong>${Ui.formatDateTime(o.orderDate)}</strong></div>
             <div class="col-12 col-sm-6">Người bán: <strong>${Ui.esc(o.sellerName)}</strong></div>
@@ -248,12 +213,10 @@
           </div>
         </div>
 
-        <!-- Danh sách món -->
         <h6 class="fw-bold mb-1">Danh sách hàng (${(o.items || []).length} món)</h6>
         <div class="mb-3">${itemsHtml}</div>
 
-        <!-- Tổng kết tiền -->
-        <div class="bg-light border rounded p-3">
+        <div class="rounded-3 p-3" style="background: var(--brand-primary-soft); border: 1px solid #c7ddf2;">
           <div class="d-flex justify-content-between mb-1">
             <span>Tiền hàng:</span>
             <strong>${Api.money(o.subtotal)}</strong>
@@ -262,7 +225,7 @@
             <span>Giảm giá:</span>
             <strong class="text-danger">${Number(o.discountAmount) > 0 ? '− ' + Api.money(o.discountAmount) : '0 đ'}</strong>
           </div>
-          <div class="d-flex justify-content-between fs-5 fw-bold border-top pt-2 mt-2">
+          <div class="d-flex justify-content-between fs-5 fw-bold border-top pt-2 mt-2" style="border-color: #c7ddf2 !important;">
             <span>Tổng đơn:</span>
             <span class="text-primary cancel-strike">${Api.money(o.totalAmount)}</span>
           </div>
@@ -277,25 +240,21 @@
             </div>` : ''}
         </div>
       </div>
-      ${collectFormHtml}
-    `;
+      ${collectFormHtml}`;
 
-    // Chân modal: đơn CANCELLED KHÔNG có nút hành động (mục 5.3)
     if (isCancelled) {
       elDetailFooter.innerHTML = '<button type="button" class="btn btn-outline-secondary ms-auto" data-bs-dismiss="modal">Đóng</button>';
       return;
     }
 
+    // D15: chỉ OWNER thấy nút Huỷ đơn (mục 7 #3)
     elDetailFooter.innerHTML = `
-      <button type="button" class="btn btn-outline-danger owner-only-action" id="btn-cancel-order">
-        Huỷ đơn
-      </button>
+      ${isOwner ? '<button type="button" class="btn btn-outline-danger" id="btn-cancel-order"><i class="bi bi-x-octagon"></i><span>Huỷ đơn</span></button>' : ''}
       <div class="d-flex gap-2 ms-auto">
-        ${remaining > 0 ? '<button type="button" class="btn btn-success fw-bold" id="btn-open-collect">Thu tiền</button>' : ''}
+        ${remaining > 0 ? '<button type="button" class="btn btn-success fw-bold" id="btn-open-collect"><i class="bi bi-cash-coin"></i><span>Thu tiền</span></button>' : ''}
         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Đóng</button>
       </div>`;
 
-    // Gắn sự kiện cho các nút vừa tạo trong modal
     document.getElementById('btn-cancel-order')?.addEventListener('click', handleCancelOrder);
 
     if (remaining > 0) {
@@ -325,9 +284,7 @@
         box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         inputExtra.focus();
       });
-      document.getElementById('btn-cancel-collect').addEventListener('click', () => {
-        box.classList.add('d-none');
-      });
+      document.getElementById('btn-cancel-collect').addEventListener('click', () => box.classList.add('d-none'));
       document.getElementById('btn-collect-all').addEventListener('click', () => {
         inputExtra.value = String(remaining);
         updateCollectPreview();
@@ -337,11 +294,7 @@
     }
   }
 
-  /**
-   * Gửi PATCH /api/orders/{id}/payment để thu nợ.
-   * LƯU Ý QUAN TRỌNG (mục 4.7): backend nhận paidAmount = TỔNG số tiền khách đã trả từ đầu tới giờ,
-   * nên ta lấy (currentOrder.paidAmount + số tiền trả thêm lần này).
-   */
+  /** Gửi PATCH /api/orders/{id}/payment với paidAmount = TỔNG đã trả (mục 4.7). */
   async function submitCollectDebt() {
     if (!currentOrder) return;
     const inputExtra = document.getElementById('collect-extra-amount');
@@ -350,7 +303,7 @@
     const remaining = Number(currentOrder.remainingAmount || 0);
 
     if (extra <= 0) {
-      Ui.toast('Vui lòng nhập số tiền khách trả thêm lớn hơn 0.', 'warning');
+      Ui.toast('Vui lòng nhập số tiền trả thêm lớn hơn 0.', 'warning');
       inputExtra.focus();
       return;
     }
@@ -382,56 +335,41 @@
     }
   }
 
-  /**
-   * Huỷ đơn hàng đã hoàn thành (POST /api/orders/{id}/cancel).
-   * BẮT BUỘC hỏi xác nhận 2 LẦN và ghi rõ "hàng sẽ được trả lại kho" theo mục 5.3.
-   */
+  /** Huỷ đơn hàng (CHỈ OWNER): bắt buộc hỏi xác nhận 2 lần, ghi rõ hàng sẽ được trả lại kho (mục 5.3). */
   async function handleCancelOrder() {
-    if (!currentOrder) return;
+    if (!currentOrder || !isOwner) return;
 
-    // Bước 1: Hỏi xác nhận lần 1
     const ok1 = await Ui.confirmModal({
       title: `Huỷ đơn ${currentOrder.code}? (Bước 1/2)`,
-      message: `Bạn có chắc muốn huỷ đơn ${currentOrder.code} (tổng ${Api.money(currentOrder.totalAmount)})?\n\nLưu ý: Toàn bộ hàng trong đơn sẽ được trả lại kho.`,
+      message: `Bạn có chắc muốn huỷ đơn ${currentOrder.code} (tổng ${Api.money(currentOrder.totalAmount)})?\n\nLưu ý: Hàng trong đơn sẽ được trả lại kho.`,
       confirmText: 'Tiếp tục huỷ',
       cancelText: 'Giữ lại đơn',
       confirmClass: 'btn-warning',
     });
     if (!ok1) return;
 
-    // Bước 2: Hỏi xác nhận lần 2 (lần cuối)
     const ok2 = await Ui.confirmModal({
       title: `Xác nhận lần cuối huỷ đơn ${currentOrder.code} (Bước 2/2)`,
-      message: 'Thao tác huỷ đơn KHÔNG THỂ hoàn tác.\nHàng sẽ được trả lại kho và doanh thu đơn này sẽ bị trừ khỏi báo cáo.\n\nBạn chắc chắn muốn huỷ đơn này?',
+      message: 'Thao tác huỷ đơn KHÔNG THỂ hoàn tác.\nToàn bộ hàng trong đơn sẽ được trả lại kho và trừ khỏi doanh thu.\n\nBạn chắc chắn muốn huỷ đơn này?',
       confirmText: 'Xác nhận huỷ đơn',
       cancelText: 'Quay lại',
       confirmClass: 'btn-danger',
     });
     if (!ok2) return;
 
-    // Bước 3: Gọi API huỷ đơn và tải lại giao diện
     try {
       currentOrder = await Api.post(`/api/orders/${currentOrder.id}/cancel`);
-      Ui.toast(`Đã huỷ đơn ${currentOrder.code} và hoàn lại tồn kho.`, 'success', 4500);
+      Ui.toast(`Đã huỷ đơn ${currentOrder.code} và hoàn lại kho.`, 'success', 4200);
       renderOrderDetail(currentOrder);
       await loadOrders();
     } catch (err) {
       Ui.toast(Ui.errorMessage(err), 'danger');
-      if (err.code === 'ORDER_CANCELLED') {
-        await openOrderDetail(currentOrder.id);
-        await loadOrders();
-      }
     }
   }
 
   // ==================== GẮN SỰ KIỆN ====================
+  elFilterForm.addEventListener('submit', (e) => { e.preventDefault(); loadOrders(); });
 
-  elFilterForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    loadOrders();
-  });
-
-  // Nút nhanh "Đơn hôm nay": tắt unpaidOnly và đặt ngày từ/đến = hôm nay
   document.getElementById('btn-quick-today').addEventListener('click', () => {
     const today = Ui.toIsoDate();
     unpaidOnlyMode = false;
@@ -442,7 +380,6 @@
     loadOrders();
   });
 
-  // Nút nhanh "Đơn còn nợ": bật unpaidOnly=true và đặt khoảng ngày 3 tháng gần nhất (mục 5.3)
   elBtnQuickUnpaid.addEventListener('click', () => {
     unpaidOnlyMode = true;
     elFrom.value = monthsAgoIso(3);
@@ -458,24 +395,26 @@
     loadOrders();
   });
 
-  // Bấm vào dòng bảng hoặc thẻ đơn hàng -> mở chi tiết
   [elOrderRows, elOrderCards].forEach((container) => {
     container.addEventListener('click', (e) => {
       const target = e.target.closest('[data-order-id]');
-      if (!target) return;
-      openOrderDetail(Number(target.dataset.orderId));
+      if (target) openOrderDetail(Number(target.dataset.orderId));
     });
   });
 
-  // ==================== KHỞI CHẠY TRANG ====================
+  // ==================== KHỞI CHẠY ====================
   async function init() {
+    const me = await Ui.ready();
+    if (me.role === 'ADMIN') return;
+    isOwner = me.role === 'OWNER';
+
     const today = Ui.toIsoDate();
     elFrom.value = today;
     elTo.value = today;
     syncUnpaidUi();
 
     try {
-      await Ui.initSellerSelect(elSeller, { includeAllOption: true, rememberLast: false });
+      await Ui.initSellerFilterSelect(elSeller);
       await loadOrders();
     } catch (err) {
       Ui.toast(Ui.errorMessage(err), 'danger');

@@ -1,135 +1,144 @@
 <!DOCTYPE html>
 <!--
   FILE: static/index.html
-  MÀN HÌNH: Bán hàng (trang chủ – ưu tiên số 1, mục 5.1 & 6A trong docs/frontendInstruction.md).
-  LUỒNG CHÍNH:
-    1. Tìm sản phẩm (GET /api/products?q=...) -> bấm sản phẩm để thêm vào giỏ hàng (đơn nháp trên máy).
-    2. Trong giỏ: sửa số lượng, sửa giá bán, xoá món, nhập giảm giá, thông tin khách, người bán.
-    3. Bấm [Huỷ đơn] -> hỏi xác nhận rồi xoá giỏ (KHÔNG gọi API).
-    4. Bấm [Xác nhận đơn] -> mở hộp THANH TOÁN (toàn màn hình trên điện thoại) -> POST /api/orders.
-    5. Nếu gặp 409 INSUFFICIENT_STOCK -> hiện bảng thiếu hàng -> [Quay lại sửa đơn] hoặc [Vẫn bán].
+  MÀN HÌNH: Bán hàng POS (trang chủ – ưu tiên số 1, mục 4.7, 5.1, 6A & mục 7 #2).
+  CẬP NHẬT D15:
+    - Bỏ ô chọn người bán; không gửi sellerId khi POST /api/orders (người bán = người đang đăng nhập).
+    - Hiện rõ "Người bán: <tên>" lấy từ GET /api/me; muốn đổi người bấm nút "Đổi người" trên thanh menu.
+    - Thiết kế lại theo bố cục POS hiện đại: dải nút lọc nhóm nhanh, thẻ sản phẩm rõ giá & tồn,
+      hoá đơn gọn mắt, thanh chốt đơn cố định trên điện thoại.
 -->
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Bán hàng</title>
+  <title>Bán hàng – Cửa hàng VLXD</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
   <link href="/css/app.css" rel="stylesheet">
 </head>
 <body class="has-mobile-sticky-bar">
 <nav id="app-nav" data-active="sale"></nav>
 
 <main class="container-fluid py-2">
-  <!-- Vùng hiện thông báo kết quả vừa lưu đơn thành công (nổi bật, dễ đọc cho bố mẹ) -->
-  <div id="order-success-banner" class="alert alert-success d-none shadow-sm" role="alert"></div>
+  <!-- Thông báo nổi bật ngay sau khi lưu đơn thành công -->
+  <div id="order-success-banner" class="alert alert-success d-none shadow-sm border-0 rounded-4 mb-3" role="alert"></div>
 
   <div class="row g-3">
-    <!-- ==================== CỘT TRÁI (TRÊN ĐIỆN THOẠI: PHÍA TRÊN): TÌM SẢN PHẨM ==================== -->
-    <section class="col-12 col-lg-6">
-      <div class="card shadow-sm">
+    <!-- ==================== CỘT TRÁI (ĐIỆN THOẠI: TRÊN): TÌM & CHỌN HÀNG ==================== -->
+    <section class="col-12 col-lg-7">
+      <div class="card">
         <div class="card-body">
-          <h1 class="h5 fw-bold mb-3">1. Tìm &amp; chọn hàng</h1>
-          <div class="row g-2 mb-3">
-            <div class="col-12 col-sm-7">
-              <label for="sale-search-q" class="visually-hidden">Tìm sản phẩm theo tên hoặc mã</label>
-              <input type="search" class="form-control form-control-lg" id="sale-search-q"
-                     placeholder="Gõ tên hoặc mã hàng…" autocomplete="off" autofocus>
-            </div>
-            <div class="col-12 col-sm-5">
-              <label for="sale-search-cat" class="visually-hidden">Lọc nhóm hàng</label>
-              <select class="form-select form-select-lg" id="sale-search-cat">
-                <option value="">Tất cả nhóm hàng</option>
-              </select>
-            </div>
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+            <h1 class="h5 fw-bold mb-0 d-flex align-items-center gap-2">
+              <i class="bi bi-search text-primary"></i>
+              <span>Tìm &amp; chọn hàng</span>
+            </h1>
+            <span class="small text-muted" id="sale-search-status">Đang tải…</span>
           </div>
 
-          <div class="small text-muted mb-2" id="sale-search-status">Đang tải danh sách sản phẩm…</div>
+          <!-- Ô tìm kiếm lớn, dễ gõ -->
+          <div class="input-group input-group-lg mb-2">
+            <span class="input-group-text bg-white border-end-0 text-primary">
+              <i class="bi bi-search"></i>
+            </span>
+            <input type="search" class="form-control border-start-0 ps-0" id="sale-search-q"
+                   placeholder="Gõ tên hoặc mã hàng (vd: ống nhựa, gạch 60x60)…" autocomplete="off" autofocus>
+          </div>
 
-          <!-- Danh sách kết quả tìm kiếm: bấm vào từng thẻ để thêm vào giỏ -->
-          <div id="sale-search-results" class="d-flex flex-column gap-2" style="max-height: 62vh; overflow-y: auto;"></div>
+          <!-- Dải nút lọc nhanh theo nhóm hàng (cuộn ngang mượt trên điện thoại) -->
+          <div class="category-chips mb-3" id="sale-cat-chips">
+            <button type="button" class="category-chip active" data-cat-id="">Tất cả nhóm</button>
+          </div>
+
+          <!-- Danh sách kết quả tìm kiếm (2 cột gọn trên màn lớn, 1 cột trên điện thoại) -->
+          <div id="sale-search-results" class="row g-2" style="max-height: 62vh; overflow-y: auto;"></div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== CỘT PHẢI (TRÊN ĐIỆN THOẠI: PHÍA DƯỚI): GIỎ HÀNG & THÔNG TIN ĐƠN ==================== -->
-    <section class="col-12 col-lg-6">
-      <div class="card shadow-sm">
+    <!-- ==================== CỘT PHẢI (ĐIỆN THOẠI: DƯỚI): HOÁ ĐƠN / GIỎ HÀNG ==================== -->
+    <section class="col-12 col-lg-5">
+      <div class="card">
         <div class="card-body">
-          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-            <h2 class="h5 fw-bold mb-0">
-              2. Giỏ hàng <span class="badge bg-primary" id="cart-count-badge">0 món</span>
-            </h2>
+          <!-- Đầu hoá đơn: số món + tên người đang bán (D15) + nút Huỷ đơn -->
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pb-2 mb-3 border-bottom">
+            <div>
+              <h2 class="h5 fw-bold mb-0 d-flex align-items-center gap-2">
+                <i class="bi bi-bag-check-fill text-success"></i>
+                <span>Đơn đang bán</span>
+                <span class="badge bg-primary rounded-pill" id="cart-count-badge">0 món</span>
+              </h2>
+              <div class="small text-muted mt-1">
+                Người bán: <strong class="text-dark" id="sale-current-seller">…</strong>
+              </div>
+            </div>
             <button type="button" class="btn btn-outline-danger btn-sm" id="btn-cancel-draft">
-              Huỷ đơn
+              <i class="bi bi-trash3"></i>
+              <span>Huỷ đơn</span>
             </button>
           </div>
 
           <!-- Danh sách món trong giỏ -->
-          <div id="cart-items" class="d-flex flex-column gap-2 mb-3">
-            <div class="text-center text-muted py-4 border rounded bg-light">
-              Chưa có món nào trong giỏ. Hãy bấm vào sản phẩm để thêm.
-            </div>
-          </div>
+          <div id="cart-items" class="d-flex flex-column gap-2 mb-3"></div>
 
-          <!-- Thông tin bổ sung của đơn hàng -->
+          <!-- Giảm giá + thông tin khách hàng -->
           <div class="border-top pt-3">
             <div class="row g-2 mb-2">
-              <!-- Khối chọn người bán (tạm thời – sẽ bỏ khi làm phân quyền D15, mục 7) -->
-              <div class="col-12 col-sm-6" id="seller-selector-block">
-                <label class="form-label fw-semibold mb-1" for="sale-seller">Người bán</label>
-                <select class="form-select" id="sale-seller" name="sellerId"></select>
-              </div>
               <div class="col-12 col-sm-6">
-                <label class="form-label fw-semibold mb-1" for="sale-discount">Giảm giá tổng đơn (đ)</label>
-                <input type="text" inputmode="numeric" class="form-control text-end" id="sale-discount"
+                <label class="form-label small fw-bold mb-1" for="sale-discount">Giảm giá tổng đơn (đ)</label>
+                <input type="text" inputmode="numeric" class="form-control text-end fw-semibold" id="sale-discount"
                        name="discountAmount" value="0" placeholder="0">
                 <div class="form-text text-end" id="sale-discount-preview">0 đ</div>
               </div>
-            </div>
-
-            <div class="row g-2 mb-2">
               <div class="col-12 col-sm-6">
-                <label class="form-label fw-semibold mb-1" for="sale-customer-name">Tên khách hàng (nếu có)</label>
+                <label class="form-label small fw-bold mb-1" for="sale-customer-name">Tên khách hàng (nếu có)</label>
                 <input type="text" class="form-control" id="sale-customer-name" name="customerName"
                        maxlength="100" placeholder="Ví dụ: Anh Tuấn">
               </div>
+            </div>
+
+            <div class="row g-2 mb-3">
               <div class="col-12 col-sm-6">
-                <label class="form-label fw-semibold mb-1" for="sale-customer-phone">SĐT khách (nếu có)</label>
+                <label class="form-label small fw-bold mb-1" for="sale-customer-phone">SĐT khách (nếu có)</label>
                 <input type="tel" inputmode="tel" class="form-control" id="sale-customer-phone" name="customerPhone"
-                       maxlength="20" placeholder="Ví dụ: 0912345678">
+                       maxlength="20" placeholder="0912345678">
+              </div>
+              <div class="col-12 col-sm-6">
+                <label class="form-label small fw-bold mb-1" for="sale-note">Ghi chú đơn</label>
+                <input type="text" class="form-control" id="sale-note" name="note"
+                       maxlength="500" placeholder="Giao chiều mai…">
               </div>
             </div>
 
-            <div class="mb-3">
-              <label class="form-label fw-semibold mb-1" for="sale-note">Ghi chú đơn hàng</label>
-              <input type="text" class="form-control" id="sale-note" name="note"
-                     maxlength="500" placeholder="Ví dụ: Giao chiều mai, gửi thợ điện nước…">
-            </div>
-
-            <!-- Tóm tắt tiền hàng -->
-            <div class="bg-light border rounded p-3 mb-3">
-              <div class="d-flex justify-content-between mb-1">
-                <span>Tiền hàng:</span>
+            <!-- Hộp tổng tiền nổi bật -->
+            <div class="rounded-3 p-3 mb-3" style="background: var(--brand-primary-soft); border: 1px solid #c7ddf2;">
+              <div class="d-flex justify-content-between small mb-1">
+                <span class="text-muted">Tiền hàng:</span>
                 <strong id="summary-subtotal">0 đ</strong>
               </div>
-              <div class="d-flex justify-content-between mb-2">
-                <span>Giảm giá:</span>
+              <div class="d-flex justify-content-between small mb-2">
+                <span class="text-muted">Giảm giá:</span>
                 <strong class="text-danger" id="summary-discount">0 đ</strong>
               </div>
-              <div class="d-flex justify-content-between align-items-center border-top pt-2">
-                <span class="fs-5 fw-bold">Tổng thanh toán:</span>
-                <span class="fs-4 fw-bold text-primary" id="summary-total">0 đ</span>
+              <div class="d-flex justify-content-between align-items-center border-top pt-2" style="border-color: #c7ddf2 !important;">
+                <span class="fw-bold">Tổng thanh toán:</span>
+                <span class="fs-3 fw-bold text-primary money" id="summary-total">0 đ</span>
               </div>
             </div>
 
-            <!-- Nút hành động trên PC / máy tính bảng lớn -->
+            <!-- Nút hành động lớn trên PC -->
             <div class="d-none d-lg-flex gap-2">
-              <button type="button" class="btn btn-outline-danger btn-lg flex-fill" id="btn-cancel-draft-desktop">
-                Huỷ đơn
+              <button type="button" class="btn btn-outline-danger btn-lg" id="btn-cancel-draft-desktop">
+                <i class="bi bi-x-lg"></i>
+                <span>Huỷ đơn</span>
               </button>
               <button type="button" class="btn btn-success btn-lg fw-bold flex-fill" id="btn-open-payment-desktop">
-                Xác nhận đơn
+                <i class="bi bi-check2-circle"></i>
+                <span>Xác nhận đơn</span>
               </button>
             </div>
           </div>
@@ -139,7 +148,7 @@
   </div>
 </main>
 
-<!-- ==================== THANH CỐ ĐỊNH Ở ĐÁY TRÊN ĐIỆN THOẠI (MỤC 6A) ==================== -->
+<!-- ==================== THANH XÁC NHẬN CỐ ĐỊNH TRÊN ĐIỆN THOẠI (MỤC 6A) ==================== -->
 <div class="mobile-sticky-bar d-lg-none">
   <div class="d-flex align-items-center justify-content-between gap-2">
     <div class="min-w-0">
@@ -147,47 +156,56 @@
       <div class="fs-4 fw-bold text-primary text-truncate" id="mobile-bar-total">0 đ</div>
     </div>
     <button type="button" class="btn btn-success btn-lg fw-bold px-4" id="btn-open-payment-mobile">
-      Xác nhận đơn
+      <i class="bi bi-check2-circle"></i>
+      <span>Xác nhận</span>
     </button>
   </div>
 </div>
 
-<!-- ==================== HỘP THOẠI THANH TOÁN (TOÀN MÀN HÌNH TRÊN ĐIỆN THOẠI) ==================== -->
+<!-- ==================== MODAL THANH TOÁN (TOÀN MÀN HÌNH TRÊN ĐIỆN THOẠI) ==================== -->
 <div class="modal fade" id="paymentModal" tabindex="-1" aria-labelledby="paymentModalTitle" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down">
     <div class="modal-content">
       <div class="modal-header bg-primary text-white">
-        <h5 class="modal-title fw-bold" id="paymentModalTitle">Thanh toán đơn hàng</h5>
+        <h5 class="modal-title fw-bold" id="paymentModalTitle">
+          <i class="bi bi-cash-coin me-2"></i>Thanh toán đơn hàng
+        </h5>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
       </div>
       <div class="modal-body" id="payment-form-body">
-        <!-- Tóm tắt tổng đơn -->
-        <div class="bg-light border rounded p-3 mb-3 text-center">
+        <div class="rounded-3 p-3 mb-3 text-center" style="background: var(--brand-primary-soft); border: 1px solid #c7ddf2;">
           <div class="small text-muted">Tổng tiền khách phải trả</div>
           <div class="display-6 fw-bold text-primary" id="pay-modal-total">0 đ</div>
           <div class="small text-muted mt-1" id="pay-modal-meta"></div>
         </div>
 
-        <!-- Chọn hình thức thanh toán -->
         <div class="mb-3">
           <label class="form-label fw-bold">Hình thức thanh toán</label>
           <div class="row g-2">
             <div class="col-6">
               <input type="radio" class="btn-check" name="paymentMethod" id="pay-method-cash" value="CASH" checked>
-              <label class="btn btn-outline-primary w-100 py-2 fw-semibold" for="pay-method-cash">Tiền mặt</label>
+              <label class="btn btn-outline-primary w-100 py-2" for="pay-method-cash">
+                <i class="bi bi-cash-stack"></i>
+                <span>Tiền mặt</span>
+              </label>
             </div>
             <div class="col-6">
               <input type="radio" class="btn-check" name="paymentMethod" id="pay-method-transfer" value="TRANSFER">
-              <label class="btn btn-outline-primary w-100 py-2 fw-semibold" for="pay-method-transfer">Chuyển khoản</label>
+              <label class="btn btn-outline-primary w-100 py-2" for="pay-method-transfer">
+                <i class="bi bi-bank"></i>
+                <span>Chuyển khoản</span>
+              </label>
             </div>
           </div>
         </div>
 
-        <!-- Số tiền khách trả thực tế -->
         <div class="mb-3">
-          <div class="d-flex justify-content-between align-items-center mb-1">
+          <div class="d-flex justify-content-between align-items-center mb-1 gap-2">
             <label class="form-label fw-bold mb-0" for="pay-paid-amount">Khách trả (đ)</label>
-            <button type="button" class="btn btn-outline-success btn-sm" id="btn-pay-full">Trả đủ</button>
+            <div class="d-flex gap-1">
+              <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-pay-zero">Nợ hết (0 đ)</button>
+              <button type="button" class="btn btn-outline-success btn-sm" id="btn-pay-full">Trả đủ</button>
+            </div>
           </div>
           <input type="text" inputmode="numeric" class="form-control form-control-lg text-end fw-bold"
                  id="pay-paid-amount" name="paidAmount" placeholder="Để trống = trả đủ">
@@ -195,39 +213,39 @@
           <div class="invalid-feedback" id="pay-paid-error"></div>
         </div>
 
-        <!-- Hiển thị trạng thái thanh toán trước khi gửi (mục 5.1) -->
         <div id="pay-status-box" class="alert alert-success fw-bold mb-0" role="status">
-          Trả đủ
+          Trạng thái: Trả đủ
         </div>
       </div>
       <div class="modal-footer gap-2">
-        <button type="button" class="btn btn-outline-secondary btn-lg flex-fill" data-bs-dismiss="modal">
-          Quay lại
-        </button>
+        <button type="button" class="btn btn-outline-secondary btn-lg flex-fill" data-bs-dismiss="modal">Quay lại</button>
         <button type="button" class="btn btn-success btn-lg fw-bold flex-fill" id="btn-submit-order">
-          Lưu &amp; trừ kho
+          <i class="bi bi-check-lg"></i>
+          <span>Lưu &amp; trừ kho</span>
         </button>
       </div>
     </div>
   </div>
 </div>
 
-<!-- ==================== HỘP CẢNH BÁO KHÔNG ĐỦ HÀNG (409 INSUFFICIENT_STOCK) ==================== -->
+<!-- ==================== MODAL CẢNH BÁO KHÔNG ĐỦ HÀNG (409 INSUFFICIENT_STOCK) ==================== -->
 <div class="modal fade" id="shortageModal" tabindex="-1" aria-labelledby="shortageModalTitle" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down">
     <div class="modal-content">
       <div class="modal-header bg-warning text-dark">
-        <h5 class="modal-title fw-bold" id="shortageModalTitle">Không đủ hàng trong kho</h5>
+        <h5 class="modal-title fw-bold" id="shortageModalTitle">
+          <i class="bi bi-exclamation-triangle-fill me-2"></i>Không đủ hàng trong kho
+        </h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
       </div>
       <div class="modal-body">
         <p class="mb-3">
-          Các sản phẩm sau đây có số lượng bán nhiều hơn tồn kho trên hệ thống.
-          Nếu thực tế trong kho vẫn còn hàng (do chưa kịp nhập sổ), anh/chị có thể chọn <strong>Vẫn bán</strong>.
+          Các mặt hàng sau có số lượng bán nhiều hơn tồn kho trên máy.
+          Nếu trong kho thực tế vẫn có hàng, anh/chị có thể bấm <strong>Vẫn bán</strong>.
         </p>
         <div class="table-responsive">
           <table class="table table-bordered align-middle mb-0">
-            <thead class="table-light">
+            <thead>
               <tr>
                 <th>Sản phẩm</th>
                 <th class="money">Cần</th>
@@ -252,8 +270,8 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="/js/api.js"></script>
-<script src="/js/layout.js"></script>
 <script src="/js/ui.js"></script>
+<script src="/js/layout.js"></script>
 <script src="/js/sale.js"></script>
 </body>
 </html>

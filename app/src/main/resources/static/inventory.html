@@ -1,46 +1,54 @@
 <!DOCTYPE html>
 <!--
   FILE: static/inventory.html
-  MÀN HÌNH: Kho (mục 4.8, 5.2 & 6A trong docs/frontendInstruction.md).
+  MÀN HÌNH: Kho (mục 4.8, 5.2, 6A & phân quyền D15 mục 7 #3).
   GỒM 3 TAB:
-    1. Hàng sắp hết / hết: GET /api/inventory/low-stock, có nút "Nhập hàng" chuyển thẳng sang tab Nhập hàng.
-    2. Nhập hàng: chọn NPP -> tìm & thêm hàng -> nhập SL + giá nhập -> POST /api/inventory/receipts;
-       bên dưới hiện 50 phiếu nhập gần nhất (GET /api/inventory/receipts).
-    3. Kiểm kê: chọn sản phẩm -> xem tồn hệ thống -> nhập số đếm thực tế -> POST /api/inventory/adjustments;
-       có nút "Xem sổ kho" (GET /api/inventory/movements?productId=...).
+    1. Hàng sắp hết / hết (OWNER + STAFF): GET /api/inventory/low-stock, có nút "Nhập hàng" chuyển thẳng sang tab Nhập hàng.
+    2. Nhập hàng (OWNER + STAFF): POST /api/inventory/receipts + 50 phiếu nhập gần nhất.
+    3. Kiểm kê & sổ kho (CHỈ OWNER – ẩn với STAFF): POST /api/inventory/adjustments + GET /api/inventory/movements.
 -->
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Kho</title>
+  <title>Kho – Cửa hàng VLXD</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
   <link href="/css/app.css" rel="stylesheet">
 </head>
 <body>
 <nav id="app-nav" data-active="inventory"></nav>
 
 <main class="container-fluid py-2 pb-4">
-  <h1 class="page-title">Quản lý kho</h1>
+  <div class="page-header">
+    <h1 class="page-title"><i class="bi bi-boxes"></i>Quản lý kho</h1>
+  </div>
 
-  <!-- 3 tab chức năng kho -->
+  <!-- 3 tab chức năng kho (tab Kiểm kê chỉ hiện với OWNER – mục 7 #3) -->
   <ul class="nav nav-tabs nav-tabs-responsive mb-3" id="inv-tabs" role="tablist">
     <li class="nav-item" role="presentation">
       <button class="nav-link active" id="tab-low-stock-btn" data-bs-toggle="tab"
               data-bs-target="#tab-low-stock" type="button" role="tab">
-        Hàng sắp hết / hết <span class="badge bg-danger" id="badge-low-count">0</span>
+        <i class="bi bi-exclamation-triangle-fill text-danger"></i>
+        <span>Hàng sắp hết / hết</span>
+        <span class="badge bg-danger rounded-pill" id="badge-low-count">0</span>
       </button>
     </li>
     <li class="nav-item" role="presentation">
       <button class="nav-link" id="tab-receipt-btn" data-bs-toggle="tab"
               data-bs-target="#tab-receipt" type="button" role="tab">
-        Nhập hàng
+        <i class="bi bi-box-arrow-in-down text-success"></i>
+        <span>Nhập hàng</span>
       </button>
     </li>
-    <li class="nav-item" role="presentation">
-      <button class="nav-link owner-only-action" id="tab-adjust-btn" data-bs-toggle="tab"
+    <li class="nav-item owner-only-action" role="presentation">
+      <button class="nav-link" id="tab-adjust-btn" data-bs-toggle="tab"
               data-bs-target="#tab-adjust" type="button" role="tab">
-        Kiểm kê &amp; sổ kho
+        <i class="bi bi-clipboard-check-fill text-primary"></i>
+        <span>Kiểm kê &amp; sổ kho</span>
       </button>
     </li>
   </ul>
@@ -49,31 +57,34 @@
     <!-- ==================== TAB 1: HÀNG SẮP HẾT / HẾT HÀNG ==================== -->
     <div class="tab-pane fade show active" id="tab-low-stock" role="tabpanel">
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-        <div class="text-muted">Các mặt hàng đã hết (đỏ) hoặc chạm ngưỡng sắp hết (vàng), xếp ít nhất lên trước.</div>
-        <button type="button" class="btn btn-outline-primary" id="btn-refresh-low">Tải lại</button>
+        <div class="text-muted">Mặt hàng hết (đỏ) hoặc chạm ngưỡng sắp hết (vàng), xếp ít nhất lên đầu.</div>
+        <button type="button" class="btn btn-outline-primary" id="btn-refresh-low">
+          <i class="bi bi-arrow-clockwise"></i>
+          <span>Tải lại</span>
+        </button>
       </div>
 
-      <!-- Bảng PC -->
-      <div class="table-responsive bg-white rounded shadow-sm d-none d-md-block">
-        <table class="table table-hover mb-0">
-          <thead class="table-light">
-            <tr>
-              <th>Sản phẩm</th>
-              <th>Nhóm</th>
-              <th>Nhà phân phối</th>
-              <th class="money">Tồn hiện tại</th>
-              <th class="money">Ngưỡng sắp hết</th>
-              <th>Tình trạng</th>
-              <th class="text-end">Thao tác</th>
-            </tr>
-          </thead>
-          <tbody id="low-stock-rows">
-            <tr><td colspan="7" class="text-center py-4 text-muted">Đang tải…</td></tr>
-          </tbody>
-        </table>
+      <div class="card d-none d-md-block overflow-hidden">
+        <div class="table-responsive">
+          <table class="table table-hover">
+            <thead>
+              <tr>
+                <th>Sản phẩm</th>
+                <th>Nhóm</th>
+                <th>Nhà phân phối</th>
+                <th class="money">Tồn hiện tại</th>
+                <th class="money">Ngưỡng sắp hết</th>
+                <th>Tình trạng</th>
+                <th class="text-end">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="low-stock-rows">
+              <tr><td colspan="7" class="text-center py-4 text-muted">Đang tải…</td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
 
-      <!-- Thẻ điện thoại -->
       <div id="low-stock-cards" class="d-md-none">
         <div class="text-center py-4 text-muted">Đang tải…</div>
       </div>
@@ -82,26 +93,25 @@
     <!-- ==================== TAB 2: NHẬP HÀNG ==================== -->
     <div class="tab-pane fade" id="tab-receipt" role="tabpanel">
       <div class="row g-3 mb-4">
-        <!-- Cột trái: Tìm sản phẩm cần nhập -->
         <div class="col-12 col-lg-5">
-          <div class="card shadow-sm">
+          <div class="card">
             <div class="card-body">
-              <h2 class="h5 fw-bold mb-2">1. Tìm sản phẩm cần nhập</h2>
+              <h2 class="h5 fw-bold mb-2"><i class="bi bi-search text-primary me-1"></i>1. Tìm hàng cần nhập</h2>
               <input type="search" class="form-control form-control-lg mb-2" id="rec-search-q"
                      placeholder="Gõ tên hoặc mã hàng…" autocomplete="off">
-              <div class="small text-muted mb-2" id="rec-search-status">Gõ tên sản phẩm hoặc chọn từ danh sách:</div>
+              <div class="small text-muted mb-2" id="rec-search-status">Bấm chọn để thêm vào phiếu nhập:</div>
               <div id="rec-search-results" class="d-flex flex-column gap-2" style="max-height: 48vh; overflow-y: auto;"></div>
             </div>
           </div>
         </div>
 
-        <!-- Cột phải: Phiếu nhập đang lập -->
         <div class="col-12 col-lg-7">
-          <div class="card shadow-sm">
+          <div class="card">
             <div class="card-body" id="rec-form-wrap">
               <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
                 <h2 class="h5 fw-bold mb-0">
-                  2. Phiếu nhập hàng <span class="badge bg-success" id="rec-item-count">0 mặt hàng</span>
+                  <i class="bi bi-file-earmark-plus-fill text-success me-1"></i>2. Phiếu nhập hàng
+                  <span class="badge bg-success rounded-pill" id="rec-item-count">0 mặt hàng</span>
                 </h2>
                 <button type="button" class="btn btn-outline-danger btn-sm" id="btn-clear-receipt">Xoá phiếu nháp</button>
               </div>
@@ -127,37 +137,34 @@
                 </label>
               </div>
 
-              <!-- Danh sách món trong phiếu nhập -->
-              <div id="rec-items" class="d-flex flex-column gap-2 mb-3">
-                <div class="text-center text-muted py-4 border rounded bg-light">
-                  Chưa có hàng trong phiếu nhập. Bấm chọn sản phẩm bên cạnh (hoặc bấm "Nhập hàng" từ tab Hàng sắp hết).
-                </div>
-              </div>
+              <div id="rec-items" class="d-flex flex-column gap-2 mb-3"></div>
 
-              <div class="bg-light border rounded p-3 d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+              <div class="rounded-3 p-3 d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3"
+                   style="background: var(--brand-accent-soft); border: 1px solid #b5e4d6;">
                 <span class="fs-5 fw-bold">Tổng tiền nhập:</span>
-                <span class="fs-4 fw-bold text-success" id="rec-total">0 đ</span>
+                <span class="fs-4 fw-bold text-success money" id="rec-total">0 đ</span>
               </div>
 
               <button type="button" class="btn btn-success btn-lg w-100 fw-bold" id="btn-submit-receipt">
-                Lưu phiếu nhập &amp; cộng tồn kho
+                <i class="bi bi-check2-circle"></i>
+                <span>Lưu phiếu nhập &amp; cộng tồn kho</span>
               </button>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- Danh sách 50 phiếu nhập gần đây -->
-      <div class="card shadow-sm">
+      <!-- 50 phiếu nhập gần đây -->
+      <div class="card">
         <div class="card-body">
           <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-            <h2 class="h5 fw-bold mb-0">Phiếu nhập gần đây</h2>
+            <h2 class="h5 fw-bold mb-0"><i class="bi bi-clock-history text-primary me-1"></i>Phiếu nhập gần đây</h2>
             <button type="button" class="btn btn-outline-primary btn-sm" id="btn-refresh-receipts">Tải lại</button>
           </div>
 
           <div class="table-responsive d-none d-md-block">
-            <table class="table table-hover mb-0">
-              <thead class="table-light">
+            <table class="table table-hover">
+              <thead>
                 <tr>
                   <th>Mã phiếu</th>
                   <th>Thời gian nhập</th>
@@ -171,20 +178,18 @@
               </tbody>
             </table>
           </div>
-
           <div id="receipt-history-cards" class="d-md-none"></div>
         </div>
       </div>
     </div>
 
-    <!-- ==================== TAB 3: KIỂM KÊ & SỔ KHO ==================== -->
-    <div class="tab-pane fade" id="tab-adjust" role="tabpanel">
+    <!-- ==================== TAB 3: KIỂM KÊ & SỔ KHO (CHỈ OWNER) ==================== -->
+    <div class="tab-pane fade owner-only-action" id="tab-adjust" role="tabpanel">
       <div class="row g-3">
-        <!-- Cột trái: Tìm & chọn sản phẩm kiểm kê -->
         <div class="col-12 col-lg-5">
-          <div class="card shadow-sm">
+          <div class="card">
             <div class="card-body">
-              <h2 class="h5 fw-bold mb-2">1. Chọn sản phẩm cần kiểm kê / xem sổ kho</h2>
+              <h2 class="h5 fw-bold mb-2"><i class="bi bi-search text-primary me-1"></i>1. Chọn sản phẩm kiểm kê</h2>
               <input type="search" class="form-control form-control-lg mb-2" id="adj-search-q"
                      placeholder="Gõ tên hoặc mã hàng…" autocomplete="off">
               <div class="small text-muted mb-2" id="adj-search-status">Bấm chọn một sản phẩm:</div>
@@ -193,11 +198,11 @@
           </div>
         </div>
 
-        <!-- Cột phải: Form nhập số đếm thực tế + Sổ kho -->
         <div class="col-12 col-lg-7">
-          <div class="card shadow-sm mb-3">
+          <div class="card mb-3">
             <div class="card-body" id="adj-panel-empty">
               <div class="text-center text-muted py-4">
+                <i class="bi bi-clipboard-check fs-2 d-block mb-1 opacity-50"></i>
                 Hãy bấm chọn một sản phẩm bên danh sách để kiểm kê hoặc xem sổ kho.
               </div>
             </div>
@@ -206,17 +211,17 @@
               <h2 class="h5 fw-bold mb-1" id="adj-prod-name"></h2>
               <div class="small text-muted mb-3" id="adj-prod-meta"></div>
 
-              <div class="row g-3 mb-3">
+              <div class="row g-2 mb-3">
                 <div class="col-12 col-sm-6">
-                  <div class="p-3 bg-light border rounded h-100">
-                    <div class="small text-muted">Tồn trên hệ thống</div>
-                    <div class="fs-3 fw-bold text-primary" id="adj-system-qty">0</div>
+                  <div class="kpi-card kpi-primary">
+                    <div class="kpi-label">Tồn trên hệ thống</div>
+                    <div class="kpi-value text-primary" id="adj-system-qty">0</div>
                   </div>
                 </div>
                 <div class="col-12 col-sm-6">
-                  <div class="p-3 bg-light border rounded h-100">
-                    <div class="small text-muted">Chênh lệch (Thực tế − Hệ thống)</div>
-                    <div class="fs-3 fw-bold" id="adj-diff-preview">0</div>
+                  <div class="kpi-card kpi-warning">
+                    <div class="kpi-label">Chênh lệch (Thực tế − Hệ thống)</div>
+                    <div class="kpi-value" id="adj-diff-preview">0</div>
                   </div>
                 </div>
               </div>
@@ -231,33 +236,34 @@
                   <div class="col-12 col-sm-7">
                     <label class="form-label fw-semibold" for="adj-note">Ghi chú kiểm kê</label>
                     <input type="text" class="form-control form-control-lg" id="adj-note" name="note"
-                           maxlength="255" placeholder="Ví dụ: Kiểm kê cuối tháng, vỡ 2 viên…">
+                           maxlength="255" placeholder="Ví dụ: Kiểm kê cuối tháng…">
                   </div>
                 </div>
 
                 <div class="d-flex flex-wrap gap-2">
                   <button type="submit" class="btn btn-primary btn-lg fw-bold flex-fill" id="btn-submit-adjust">
-                    Lưu điều chỉnh kiểm kê
+                    <i class="bi bi-check2-circle"></i>
+                    <span>Lưu kiểm kê</span>
                   </button>
                   <button type="button" class="btn btn-outline-secondary btn-lg" id="btn-load-movements">
-                    Xem sổ kho
+                    <i class="bi bi-journal-text"></i>
+                    <span>Xem sổ kho</span>
                   </button>
                 </div>
               </form>
             </div>
           </div>
 
-          <!-- Bảng / thẻ Sổ kho (100 biến động gần nhất của sản phẩm đang chọn) -->
-          <div class="card shadow-sm d-none" id="movements-card">
+          <!-- Sổ kho -->
+          <div class="card d-none" id="movements-card">
             <div class="card-body">
               <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
                 <h3 class="h5 fw-bold mb-0">Sổ kho: <span id="movements-prod-title"></span></h3>
-                <span class="small text-muted">Tối đa 100 biến động gần nhất</span>
+                <span class="small text-muted">100 biến động gần nhất</span>
               </div>
-
               <div class="table-responsive d-none d-md-block">
-                <table class="table table-hover mb-0">
-                  <thead class="table-light">
+                <table class="table table-hover">
+                  <thead>
                     <tr>
                       <th>Thời gian</th>
                       <th>Loại</th>
@@ -269,7 +275,6 @@
                   <tbody id="movements-rows"></tbody>
                 </table>
               </div>
-
               <div id="movements-cards" class="d-md-none"></div>
             </div>
           </div>
@@ -281,8 +286,8 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="/js/api.js"></script>
-<script src="/js/layout.js"></script>
 <script src="/js/ui.js"></script>
+<script src="/js/layout.js"></script>
 <script src="/js/inventory.js"></script>
 </body>
 </html>

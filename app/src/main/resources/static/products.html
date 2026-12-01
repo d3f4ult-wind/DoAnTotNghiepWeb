@@ -1,45 +1,55 @@
 <!DOCTYPE html>
 <!--
   FILE: static/products.html
-  MÀN HÌNH: Sản phẩm, Nhóm hàng & Nhà phân phối (mục 4.3, 4.4, 4.5, 5.5 & 6A).
-  CHỨC NĂNG:
-    - Tab Sản phẩm: tìm kiếm theo tên/mã, lọc nhóm, thêm mới, sửa (bấm vào dòng/thẻ), ngừng kinh doanh.
-    - Tab Nhóm hàng: xem, thêm, sửa, ẩn nhóm hàng.
-    - Tab Nhà phân phối: xem, thêm, sửa, ẩn nhà phân phối.
-  GHI CHÚ D15: cột/ô Giá nhập (costPrice) đánh dấu class "owner-only-col" để sau này dễ ẩn với nhân viên.
+  MÀN HÌNH: Sản phẩm, Nhóm hàng & Nhà phân phối (mục 4.3, 4.4, 4.5, 5.5 & mục 7 #3).
+  PHÂN QUYỀN D15:
+    - OWNER: toàn quyền xem, thêm, sửa, ẩn sản phẩm / nhóm hàng / nhà phân phối + xem cột Giá nhập.
+    - STAFF: chỉ xem và tìm kiếm sản phẩm / nhóm / NPP; tự ẩn cột Giá nhập và mọi nút thêm / sửa / ẩn.
 -->
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sản phẩm</title>
+  <title>Sản phẩm – Cửa hàng VLXD</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
   <link href="/css/app.css" rel="stylesheet">
 </head>
 <body>
 <nav id="app-nav" data-active="products"></nav>
 
 <main class="container-fluid py-2 pb-4">
-  <h1 class="page-title">Danh mục hàng hoá</h1>
+  <div class="page-header">
+    <h1 class="page-title"><i class="bi bi-box-seam-fill"></i>Danh mục hàng hoá</h1>
+  </div>
 
-  <!-- 3 tab quản lý: Sản phẩm / Nhóm hàng / Nhà phân phối (mục 5.5) -->
+  <!-- 3 tab quản lý: Sản phẩm / Nhóm hàng / Nhà phân phối -->
   <ul class="nav nav-tabs nav-tabs-responsive mb-3" id="catalog-tabs" role="tablist">
     <li class="nav-item" role="presentation">
       <button class="nav-link active" id="tab-products-btn" data-bs-toggle="tab"
               data-bs-target="#tab-products" type="button" role="tab">
-        Sản phẩm <span class="badge bg-secondary" id="badge-product-count">0</span>
+        <i class="bi bi-box-seam"></i>
+        <span>Sản phẩm</span>
+        <span class="badge bg-primary-subtle text-primary rounded-pill" id="badge-product-count">0</span>
       </button>
     </li>
     <li class="nav-item" role="presentation">
       <button class="nav-link" id="tab-categories-btn" data-bs-toggle="tab"
               data-bs-target="#tab-categories" type="button" role="tab">
-        Nhóm hàng <span class="badge bg-secondary" id="badge-category-count">0</span>
+        <i class="bi bi-tags"></i>
+        <span>Nhóm hàng</span>
+        <span class="badge bg-secondary-subtle text-secondary rounded-pill" id="badge-category-count">0</span>
       </button>
     </li>
     <li class="nav-item" role="presentation">
       <button class="nav-link" id="tab-suppliers-btn" data-bs-toggle="tab"
               data-bs-target="#tab-suppliers" type="button" role="tab">
-        Nhà phân phối <span class="badge bg-secondary" id="badge-supplier-count">0</span>
+        <i class="bi bi-truck"></i>
+        <span>Nhà phân phối</span>
+        <span class="badge bg-secondary-subtle text-secondary rounded-pill" id="badge-supplier-count">0</span>
       </button>
     </li>
   </ul>
@@ -47,44 +57,54 @@
   <div class="tab-content">
     <!-- ==================== TAB 1: SẢN PHẨM ==================== -->
     <div class="tab-pane fade show active" id="tab-products" role="tabpanel">
-      <div class="row g-2 mb-3">
-        <div class="col-12 col-md-5">
-          <input type="search" class="form-control form-control-lg" id="q"
-                 placeholder="Tìm theo tên hoặc mã…" autocomplete="off" autofocus>
-        </div>
-        <div class="col-12 col-sm-7 col-md-4">
-          <select class="form-select form-select-lg" id="category">
-            <option value="">Tất cả nhóm hàng</option>
-          </select>
-        </div>
-        <div class="col-12 col-sm-5 col-md-3">
-          <button type="button" class="btn btn-success btn-lg w-100 fw-bold" id="btn-add-product">
-            + Thêm sản phẩm
-          </button>
+      <div class="card mb-3">
+        <div class="card-body">
+          <div class="row g-2">
+            <div class="col-12 col-md-5">
+              <div class="input-group input-group-lg">
+                <span class="input-group-text bg-white border-end-0 text-primary"><i class="bi bi-search"></i></span>
+                <input type="search" class="form-control border-start-0 ps-0" id="q"
+                       placeholder="Tìm theo tên hoặc mã sản phẩm…" autocomplete="off" autofocus>
+              </div>
+            </div>
+            <div class="col-12 col-sm-7 col-md-4">
+              <select class="form-select form-select-lg" id="category">
+                <option value="">Tất cả nhóm hàng</option>
+              </select>
+            </div>
+            <div class="col-12 col-sm-5 col-md-3 owner-only-action">
+              <button type="button" class="btn btn-success btn-lg w-100 fw-bold" id="btn-add-product">
+                <i class="bi bi-plus-circle-fill"></i>
+                <span>Thêm sản phẩm</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
-      <!-- Bảng trên PC / máy tính bảng (>= 768px) -->
-      <div class="table-responsive bg-white rounded shadow-sm d-none d-md-block">
-        <table class="table table-hover mb-0">
-          <thead class="table-light">
-            <tr>
-              <th>Tên hàng</th>
-              <th>Nhóm</th>
-              <th>ĐVT</th>
-              <th class="money">Giá bán</th>
-              <th class="money owner-only-col">Giá nhập</th>
-              <th class="money">Tồn</th>
-              <th>Tình trạng</th>
-            </tr>
-          </thead>
-          <tbody id="product-rows">
-            <tr><td colspan="7" class="text-center py-4 text-muted">Đang tải…</td></tr>
-          </tbody>
-        </table>
+      <!-- Bảng trên PC (>= 768px) -->
+      <div class="card d-none d-md-block overflow-hidden">
+        <div class="table-responsive">
+          <table class="table table-hover">
+            <thead>
+              <tr>
+                <th>Tên hàng</th>
+                <th>Nhóm</th>
+                <th>ĐVT</th>
+                <th class="money">Giá bán</th>
+                <th class="money owner-only-col">Giá nhập</th>
+                <th class="money">Tồn</th>
+                <th>Tình trạng</th>
+              </tr>
+            </thead>
+            <tbody id="product-rows">
+              <tr><td colspan="7" class="text-center py-4 text-muted">Đang tải…</td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
 
-      <!-- Dạng thẻ trên điện thoại (< 768px) để không có thanh cuộn ngang ở 360px -->
+      <!-- Thẻ trên điện thoại (< 768px) -->
       <div id="product-cards" class="d-md-none">
         <div class="text-center py-4 text-muted">Đang tải…</div>
       </div>
@@ -93,8 +113,11 @@
     <!-- ==================== TAB 2: NHÓM HÀNG ==================== -->
     <div class="tab-pane fade" id="tab-categories" role="tabpanel">
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-        <div class="text-muted">Quản lý các nhóm mặt hàng của cửa hàng (Điện nước, Gia dụng…).</div>
-        <button type="button" class="btn btn-success fw-bold" id="btn-add-category">+ Thêm nhóm hàng</button>
+        <div class="text-muted">Các nhóm mặt hàng đang kinh doanh tại cửa hàng.</div>
+        <button type="button" class="btn btn-success fw-bold owner-only-action" id="btn-add-category">
+          <i class="bi bi-plus-circle-fill"></i>
+          <span>Thêm nhóm hàng</span>
+        </button>
       </div>
       <div id="category-list" class="d-flex flex-column gap-2"></div>
     </div>
@@ -103,22 +126,27 @@
     <div class="tab-pane fade" id="tab-suppliers" role="tabpanel">
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
         <div class="text-muted">Danh sách nhà phân phối / mối nhập hàng.</div>
-        <button type="button" class="btn btn-success fw-bold" id="btn-add-supplier">+ Thêm nhà phân phối</button>
+        <button type="button" class="btn btn-success fw-bold owner-only-action" id="btn-add-supplier">
+          <i class="bi bi-plus-circle-fill"></i>
+          <span>Thêm nhà phân phối</span>
+        </button>
       </div>
 
-      <div class="table-responsive bg-white rounded shadow-sm d-none d-md-block">
-        <table class="table table-hover mb-0">
-          <thead class="table-light">
-            <tr>
-              <th>Tên nhà phân phối</th>
-              <th>Điện thoại</th>
-              <th>Địa chỉ</th>
-              <th>Ghi chú</th>
-              <th class="text-end">Thao tác</th>
-            </tr>
-          </thead>
-          <tbody id="supplier-rows"></tbody>
-        </table>
+      <div class="card d-none d-md-block overflow-hidden">
+        <div class="table-responsive">
+          <table class="table table-hover">
+            <thead>
+              <tr>
+                <th>Tên nhà phân phối</th>
+                <th>Điện thoại</th>
+                <th>Địa chỉ</th>
+                <th>Ghi chú</th>
+                <th class="text-end owner-only-col">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="supplier-rows"></tbody>
+          </table>
+        </div>
       </div>
 
       <div id="supplier-cards" class="d-md-none"></div>
@@ -126,7 +154,7 @@
   </div>
 </main>
 
-<!-- ==================== MODAL THÊM / SỬA SẢN PHẨM (MỤC 4.5) ==================== -->
+<!-- ==================== MODAL THÊM / SỬA SẢN PHẨM (CHỈ OWNER) ==================== -->
 <div class="modal fade" id="productModal" tabindex="-1" aria-labelledby="productModalTitle" aria-hidden="true">
   <div class="modal-dialog modal-lg modal-dialog-centered modal-fullscreen-sm-down">
     <form class="modal-content" id="product-form" novalidate>
@@ -136,7 +164,6 @@
       </div>
       <div class="modal-body">
         <input type="hidden" id="prod-id">
-
         <div class="row g-3">
           <div class="col-12 col-md-8">
             <label class="form-label fw-semibold" for="prod-name">Tên sản phẩm <span class="text-danger">*</span></label>
@@ -145,10 +172,8 @@
           </div>
           <div class="col-12 col-md-4">
             <label class="form-label fw-semibold" for="prod-code">Mã sản phẩm</label>
-            <input type="text" class="form-control" id="prod-code" name="code" maxlength="50"
-                   placeholder="Ví dụ: SP100 (không bắt buộc)">
+            <input type="text" class="form-control" id="prod-code" name="code" maxlength="50" placeholder="SP100">
           </div>
-
           <div class="col-12 col-md-6">
             <label class="form-label fw-semibold" for="prod-category">Nhóm hàng <span class="text-danger">*</span></label>
             <select class="form-select" id="prod-category" name="categoryId" required></select>
@@ -159,21 +184,14 @@
               <option value="">-- Không chọn --</option>
             </select>
           </div>
-
           <div class="col-12 col-sm-4">
             <label class="form-label fw-semibold" for="prod-unit">Đơn vị tính <span class="text-danger">*</span></label>
             <input type="text" class="form-control" id="prod-unit" name="unit" list="unit-suggestions"
                    maxlength="20" required placeholder="cái, bộ, thùng, m²…">
             <datalist id="unit-suggestions">
-              <option value="cái"></option>
-              <option value="bộ"></option>
-              <option value="cây"></option>
-              <option value="cuộn"></option>
-              <option value="thùng"></option>
-              <option value="viên"></option>
-              <option value="m²"></option>
-              <option value="mét"></option>
-              <option value="hộp"></option>
+              <option value="cái"></option><option value="bộ"></option><option value="cây"></option>
+              <option value="cuộn"></option><option value="thùng"></option><option value="viên"></option>
+              <option value="m²"></option><option value="mét"></option><option value="hộp"></option>
               <option value="kg"></option>
             </datalist>
           </div>
@@ -189,32 +207,29 @@
                    name="costPrice" required placeholder="0">
             <div class="form-text text-end" id="prod-cost-preview">0 đ</div>
           </div>
-
           <div class="col-12 col-sm-6">
             <label class="form-label fw-semibold" for="prod-threshold">Ngưỡng báo sắp hết</label>
             <input type="text" inputmode="decimal" class="form-control text-end" id="prod-threshold"
                    name="lowStockThreshold" value="0" placeholder="0">
-            <div class="form-text">Tồn nhỏ hơn hoặc bằng mức này sẽ hiện màu vàng "Sắp hết".</div>
+            <div class="form-text">Tồn nhỏ hơn hoặc bằng mức này sẽ báo vàng "Sắp hết".</div>
           </div>
-
-          <!-- Chỉ hiện khi THÊM MỚI sản phẩm; khi sửa không được sửa tồn ở đây (mục 4.5) -->
           <div class="col-12 col-sm-6" id="prod-initial-stock-wrap">
             <label class="form-label fw-semibold" for="prod-initial-stock">Tồn đầu kỳ</label>
             <input type="text" inputmode="decimal" class="form-control text-end" id="prod-initial-stock"
                    name="initialStock" value="0" placeholder="0">
-            <div class="form-text">Số lượng đang có sẵn trong kho lúc tạo mới.</div>
+            <div class="form-text">Số lượng đang có trong kho lúc tạo mới.</div>
           </div>
-
           <div class="col-12 col-sm-6 d-none" id="prod-current-stock-wrap">
             <label class="form-label fw-semibold">Tồn kho hiện tại</label>
             <div class="form-control bg-light fw-bold" id="prod-current-stock-text">0</div>
-            <div class="form-text">Muốn thay đổi tồn kho, vào mục <strong>Kho</strong> (Nhập hàng hoặc Kiểm kê).</div>
+            <div class="form-text">Đổi tồn kho tại mục <strong>Kho</strong> (Nhập hàng / Kiểm kê).</div>
           </div>
         </div>
       </div>
       <div class="modal-footer justify-content-between flex-wrap gap-2">
         <button type="button" class="btn btn-outline-danger d-none" id="btn-delete-product">
-          Ngừng kinh doanh
+          <i class="bi bi-archive"></i>
+          <span>Ngừng kinh doanh</span>
         </button>
         <div class="d-flex gap-2 ms-auto">
           <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Đóng</button>
@@ -225,8 +240,8 @@
   </div>
 </div>
 
-<!-- ==================== MODAL THÊM / SỬA NHÓM HÀNG (MỤC 4.3) ==================== -->
-<div class="modal fade" id="categoryModal" tabindex="-1" aria-labelledby="categoryModalTitle" aria-hidden="true">
+<!-- ==================== MODAL NHÓM HÀNG (CHỈ OWNER) ==================== -->
+<div class="modal fade" id="categoryModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down">
     <form class="modal-content" id="category-form" novalidate>
       <div class="modal-header bg-primary text-white">
@@ -247,8 +262,8 @@
   </div>
 </div>
 
-<!-- ==================== MODAL THÊM / SỬA NHÀ PHÂN PHỐI (MỤC 4.4) ==================== -->
-<div class="modal fade" id="supplierModal" tabindex="-1" aria-labelledby="supplierModalTitle" aria-hidden="true">
+<!-- ==================== MODAL NHÀ PHÂN PHỐI (CHỈ OWNER) ==================== -->
+<div class="modal fade" id="supplierModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down">
     <form class="modal-content" id="supplier-form" novalidate>
       <div class="modal-header bg-primary text-white">
@@ -259,23 +274,19 @@
         <input type="hidden" id="sup-id">
         <div class="mb-3">
           <label class="form-label fw-semibold" for="sup-name">Tên nhà phân phối <span class="text-danger">*</span></label>
-          <input type="text" class="form-control" id="sup-name" name="name" maxlength="150" required
-                 placeholder="Ví dụ: NPP Điện nước Minh Anh">
+          <input type="text" class="form-control" id="sup-name" name="name" maxlength="150" required>
         </div>
         <div class="mb-3">
           <label class="form-label fw-semibold" for="sup-phone">Số điện thoại</label>
-          <input type="tel" inputmode="tel" class="form-control" id="sup-phone" name="phone" maxlength="20"
-                 placeholder="Ví dụ: 0901234567">
+          <input type="tel" inputmode="tel" class="form-control" id="sup-phone" name="phone" maxlength="20">
         </div>
         <div class="mb-3">
           <label class="form-label fw-semibold" for="sup-address">Địa chỉ</label>
-          <input type="text" class="form-control" id="sup-address" name="address" maxlength="255"
-                 placeholder="Ví dụ: Hà Nội">
+          <input type="text" class="form-control" id="sup-address" name="address" maxlength="255">
         </div>
         <div class="mb-0">
           <label class="form-label fw-semibold" for="sup-note">Ghi chú</label>
-          <textarea class="form-control" id="sup-note" name="note" rows="2" maxlength="500"
-                    placeholder="Ghi chú thêm về lịch giao hàng, chiết khấu…"></textarea>
+          <textarea class="form-control" id="sup-note" name="note" rows="2" maxlength="500"></textarea>
         </div>
       </div>
       <div class="modal-footer gap-2">
@@ -288,8 +299,8 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="/js/api.js"></script>
-<script src="/js/layout.js"></script>
 <script src="/js/ui.js"></script>
+<script src="/js/layout.js"></script>
 <script src="/js/products.js"></script>
 </body>
 </html>
