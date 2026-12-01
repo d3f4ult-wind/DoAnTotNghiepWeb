@@ -16,9 +16,9 @@ Ký hiệu nguồn: **KH** = khách hàng xác nhận · **PGNV** = đã cam k�
 
 | ID | Yêu cầu | Nguồn | Giai đoạn |
 |---|---|---|---|
-| F01 | Đăng nhập, giữ phiên trên máy bán hàng; mỗi người 1 tài khoản; vai trò ADMIN / CHỦ / NHÂN VIÊN (D15) | PGNV + SV | 1 (demo: tài khoản chung) |
-| F02 | Đổi người bán nhanh trên máy chung bằng PIN 4 số; chỉ vai trò CHỦ xem doanh thu/lợi nhuận (D15) | SV (giải quyết yêu cầu bảo mật của KH + ràng buộc 1 PC chung) | 1 (sau demo) |
-| F02b | ADMIN tạo / khoá tài khoản, đặt lại mật khẩu, PIN; không truy cập nghiệp vụ | SV (gợi ý đồng nghiệp) | 1 (sau demo) |
+| F01 | Đăng nhập, giữ phiên trên máy bán hàng; mỗi người 1 tài khoản; vai trò ADMIN / CHỦ / NHÂN VIÊN (D15) | PGNV + SV | 1 ✅ backend 01/12 |
+| F02 | Đổi người bán nhanh trên máy chung bằng PIN 4 số; chỉ vai trò CHỦ xem doanh thu/lợi nhuận (D15) | SV (giải quyết yêu cầu bảo mật của KH + ràng buộc 1 PC chung) | 1 ✅ backend 01/12 |
+| F02b | ADMIN tạo / khoá tài khoản, đặt lại mật khẩu, PIN; không truy cập nghiệp vụ | SV (gợi ý đồng nghiệp) | 1 ✅ backend 01/12 |
 | F03 | Quản lý nhóm hàng | KH | 1 |
 | F04 | Quản lý sản phẩm: tên, nhóm, đơn vị tính, giá bán, giá nhập, nhà phân phối, tồn, ngưỡng sắp hết | KH (giá nhập, NPP, tồn) + SV (đơn vị, ngưỡng) | 1 |
 | F05 | Quản lý nhà phân phối | KH | 1 |
@@ -29,9 +29,9 @@ Ký hiệu nguồn: **KH** = khách hàng xác nhận · **PGNV** = đã cam k�
 | F10 | Lịch sử đơn: lọc theo ngày, người bán, đơn còn nợ; **thu nợ / thu tiền còn lại**; CHỦ huỷ đơn đã hoàn thành (hoàn kho) | PGNV + KH (nợ/cọc) | 1 |
 | F11 | Doanh thu theo ngày/tuần/tháng | KH | 1 |
 | F12 | Cảnh báo hàng sắp hết / hết hàng (không có cảnh báo “hàng đầy” – D17) | KH | 1 |
-| F13 | Hàng bán chạy | KH | 2 |
-| F14 | Hàng bán chậm (mặc định: không bán trong 30 ngày) | KH (tiêu chí 30 ngày: SV đề xuất, SV đã đồng ý) | 2 |
-| F15 | Lợi nhuận gộp | PGNV / SV — giới thiệu với KH, bỏ nếu KH không cần | 2 |
+| F13 | Hàng bán chạy (theo số lượng hoặc doanh thu) | KH | 2 ✅ backend 01/12 |
+| F14 | Hàng bán chậm (mặc định: không bán trong 30 ngày) | KH (tiêu chí 30 ngày: SV đề xuất, SV đã đồng ý) | 2 ✅ backend 01/12 |
+| F15 | Lợi nhuận gộp | PGNV / SV — giới thiệu với KH, bỏ nếu KH không cần | 2 ✅ backend 01/12 |
 | F16 | Xuất bảng doanh thu theo kỳ ra Excel (tạm theo mẫu S1a-HKD, TT 152/2025) | KH (Excel) + ? (mẫu cụ thể) | 2 |
 | F17 | Kiểm kê, điều chỉnh tồn | PGNV | 2 |
 | F18 | Tra đơn theo sản phẩm | PGNV | 2 |

@@ -14,4 +14,7 @@ public interface SellerRepository extends JpaRepository<Seller, Long> {
      * Spring tự sinh từ tên hàm: SELECT * FROM seller WHERE active = true ORDER BY id ASC
      */
     List<Seller> findByActiveTrueOrderByIdAsc();
+
+    /** Đã có người bán tên này chưa (tên là UNIQUE trong bảng seller). */
+    boolean existsByName(String name);
 }

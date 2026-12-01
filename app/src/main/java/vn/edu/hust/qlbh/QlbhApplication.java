@@ -10,9 +10,9 @@ import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
  *
  * Ứng dụng là một "Modular Monolith" (xem docs/decisions.md – D13): một chương trình duy nhất,
  * bên trong chia module theo nghiệp vụ, mỗi module là một package con:
- *   - auth      : đăng nhập, PIN chủ cửa hàng
+ *   - auth      : đăng nhập, tài khoản & vai trò (ADMIN / CHỦ / NHÂN VIÊN), đổi người bằng PIN (D15)
  *   - catalog   : nhóm hàng, nhà phân phối, sản phẩm
- *   - seller    : người bán (tạm thời – sẽ gộp vào tài khoản theo D15)
+ *   - seller    : người bán (mỗi tài khoản chủ / nhân viên gắn với một người bán – D15)
  *   - sales     : bán hàng, đơn hàng, thanh toán
  *   - inventory : nhập hàng, kiểm kê, sổ kho
  *   - report    : báo cáo

@@ -13,8 +13,8 @@ import lombok.Setter;
  * ENTITY "Cấu hình dạng khoá – giá trị" – bảng app_setting.
  *
  * Dùng để lưu các thiết lập lẻ không đáng tạo bảng riêng.
- * Ví dụ dòng: setting_key = "OWNER_PIN_HASH", setting_value = "{bcrypt}$2a$10$..." (PIN chủ đã băm).
- * Sau này có thể thêm: tên hộ kinh doanh, địa chỉ, mã số thuế (để in vào Excel mẫu S1a).
+ * Hiện chưa dùng (PIN chủ kiểu cũ đã bỏ ở D15 – migration V2 xoá dòng OWNER_PIN_HASH).
+ * Dự kiến: tên hộ kinh doanh, địa chỉ, mã số thuế (để in vào Excel mẫu S1a – F16).
  */
 @Entity
 @Table(name = "app_setting")
@@ -24,9 +24,6 @@ import lombok.Setter;
 // @AllArgsConstructor (Lombok): sinh constructor nhận đủ mọi trường: new AppSetting(key, value).
 @AllArgsConstructor
 public class AppSetting {
-
-    /** Tên khoá của PIN chủ cửa hàng. "static final" = hằng số dùng chung, không đổi. */
-    public static final String OWNER_PIN_HASH = "OWNER_PIN_HASH";
 
     /** Khoá chính là chính tên thiết lập (chuỗi), không tự tăng. */
     @Id

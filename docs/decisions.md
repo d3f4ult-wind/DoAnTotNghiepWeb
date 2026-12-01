@@ -3,7 +3,7 @@
 Mỗi quyết định: bối cảnh → quyết định → lý do. Dùng làm tài liệu trả lời phản biện.
 
 ## D01 — Một tài khoản đăng nhập chung + PIN chủ cho báo cáo  ⚠️ ĐÃ ĐƯỢC THAY THẾ BỞI D15 (29/11/2026)
-> Chỉ còn dùng **tạm thời cho bản demo với GVHD (tuần 30/11–6/12)**. Thiết kế chính thức: xem D15.
+> **Đã gỡ khỏi code ngày 01/12/2026** (bỏ `OwnerPinService`, `OwnerPinInterceptor`, `WebConfig`, khoá `OWNER_PIN_HASH`). Giữ mục này để giải thích lịch sử thiết kế. Thiết kế hiện hành: D15.
 - **Bối cảnh:** PGNV ghi "một tài khoản chung"; KH yêu cầu bảo mật doanh thu; 3 người dùng chung 1 PC, bố mẹ lớn tuổi, đông khách không thể đăng xuất/đăng nhập liên tục.
 - **Quyết định:** đăng nhập 1 lần, giữ phiên; mỗi đơn chọn người bán từ danh sách; màn hình báo cáo doanh thu/lợi nhuận yêu cầu PIN chủ, tự khoá sau vài phút.
 - **Lý do:** vừa nhanh khi bán, vừa bảo vệ số liệu nhạy cảm.
@@ -60,7 +60,8 @@ Mỗi quyết định: bối cảnh → quyết định → lý do. Dùng làm t
 - **Đã sửa (29/11/2026):** module khác không còn gọi Repository của module catalog / sales:
   - `CatalogService.lockProductsForUpdate`, `lowStockProducts`, `getSupplier` – "API nội bộ" cho module bán hàng và kho.
   - `OrderService.dailyRevenue` – "API nội bộ" cho module báo cáo.
-  - Còn một ngoại lệ có chủ đích: `OrderService` dùng `SellerRepository` – module seller sẽ bị bỏ khi làm D15.
+  - Còn một ngoại lệ có chủ đích: `OrderService` dùng `SellerRepository` (chỉ đọc tên người bán). Module auth gọi module seller qua `SellerService` (đúng quy tắc).
+  - 01/12/2026: module báo cáo chỉ gọi `OrderService` (`bestSellers`, `lastSoldAtByProduct`, `dailyCost`) và `CatalogService.activeProductsInStock` – không đụng Repository của module khác.
 - **Câu trả lời phản biện:** “Với quy mô cửa hàng 3 người dùng, em chọn modular monolith: chia module theo nghiệp vụ như microservice nhưng triển khai thành một ứng dụng, giữ được nhất quán dữ liệu khi bán hàng (một transaction), giảm chi phí vận hành, và có thể tách thành microservice khi cần.”
 
 ## D14 — Maven Wrapper + chuẩn hoá xuống dòng (học từ repo `E:\thesis`)
@@ -108,7 +109,18 @@ Mỗi quyết định: bối cảnh → quyết định → lý do. Dùng làm t
   - Bảng `seller` (người bán) sẽ gộp vào bảng tài khoản `app_user` (thêm cột vai trò, PIN băm) → cần migration Flyway `V2`.
 - **Ghi chú trung thực cho báo cáo:** người giữ mật khẩu DB (admin) về kỹ thuật vẫn đọc được dữ liệu; phân quyền chỉ có hiệu lực ở tầng ứng dụng, ở tầng DB dựa vào trách nhiệm bảo mật của admin (như mọi công ty có người giữ tài khoản quản trị CSDL).
 - **Nguồn:** SV đề xuất (dựa trên gợi ý đồng nghiệp + ràng buộc phỏng vấn) → **cần xác nhận lại với quán khi demo**.
-- **Tiến độ:** demo tuần 30/11–6/12 vẫn dùng D01 (tài khoản chung); làm D15 **ngay sau buổi demo**. Use Case và báo cáo vẽ theo D15.
+- **Tiến độ:** ✅ **đã làm xong ở backend ngày 01/12/2026** (trước buổi demo, vì lịch demo chưa có). Frontend cập nhật theo `docs/frontendInstruction.md` mục 7. Use Case và báo cáo vẽ theo D15.
+- **Ghi chú cài đặt (01/12/2026) – để trả lời phản biện và bàn giao:**
+  - **Giữ bảng `seller`, không gộp vào `app_user`** (khác dự kiến ở trên): thêm cột `app_user.seller_id` (UNIQUE, khoá ngoại) nối tài khoản ↔ người bán. Lý do: đơn cũ, dữ liệu mẫu V900/V901 và báo cáo theo người bán không phải sửa; nhân viên nghỉ việc chỉ bị **khoá** tài khoản, tên vẫn còn trên đơn cũ. Tạo tài khoản CHỦ / NHÂN VIÊN → tự tạo người bán cùng tên.
+  - Migration `V2__roles_and_pin.sql`: thêm `display_name`, `role` (CHECK `ADMIN/OWNER/STAFF`), `pin_hash`, `active`, `seller_id`; tài khoản cũ thành ADMIN; xoá `OWNER_PIN_HASH`. Dữ liệu demo: `db/demo/V902__demo_users.sql` (5 tài khoản, sinh bằng `scripts/gen_demo_users.py`).
+  - Mật khẩu và PIN đều **băm bcrypt** (`{bcrypt}…`), không lưu bản rõ. PIN 4–6 chữ số, bắt buộc với CHỦ / NHÂN VIÊN; ADMIN không có PIN nên **không đổi sang ADMIN bằng PIN được**.
+  - Đổi người: `POST /api/session/switch` kiểm PIN rồi thay "người đang đăng nhập" trong phiên (SecurityContext). Sai 5 lần → khoá đổi người 5 phút **theo phiên** (cấu hình `app.pin`).
+  - Phân quyền đặt **một chỗ** trong `SecurityConfig` theo URL + method (dễ đọc, dễ đối chiếu bảng quyền). Lỗi quyền trả JSON `403 FORBIDDEN`.
+  - **Nhân viên vẫn thấy giá nhập** (`costPrice`) vì họ làm nhập hàng (phải nhập giá). Cái được bảo vệ là **tổng hợp** doanh thu / lợi nhuận (báo cáo). Nếu quán muốn giấu cả giá nhập → làm sau (ẩn trường theo vai trò).
+  - Cookie "ghi nhớ đăng nhập" thuộc người đăng nhập bằng mật khẩu: khi phiên hết hạn, máy quay về người đó (không phải người được đổi sang cuối cùng).
+  - ADMIN đổi vai trò / khoá một người đang dùng → có hiệu lực ở **lần đăng nhập / đổi người kế tiếp** của người đó (phiên đang mở giữ thông tin cũ). Chấp nhận được với quy mô quán; ghi vào phần "hạn chế" của báo cáo.
+  - Chỉ đổi vai trò OWNER ↔ STAFF; không tự khoá mình; không khoá ADMIN cuối cùng (tránh mất quyền quản trị).
+  - Tương thích tạm cho giao diện cũ: `sellerId` trong đơn bị bỏ qua; `/api/me.ownerUnlocked`; `/api/owner/unlock|lock`. Xoá khi frontend cập nhật xong.
 
 ## D16 — Tạm gác “biến thể sản phẩm” — chốt 29/11/2026
 - **Bối cảnh:** Use Case tham khảo (từ đồng nghiệp, công ty product) có “quản lý biến thể” – ví dụ áo cùng mẫu khác màu.

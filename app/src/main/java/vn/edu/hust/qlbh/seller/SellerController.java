@@ -13,7 +13,9 @@ import java.util.List;
 /**
  * CONTROLLER Người bán – /api/sellers.
  *
- * Module rất nhỏ (và sẽ bỏ theo D15) nên controller gọi thẳng repository, không tách Service riêng.
+ * Module rất nhỏ nên controller gọi thẳng repository. Thêm/sửa chỉ CHỦ (SecurityConfig).
+ * Lưu ý D15: người bán gắn với tài khoản do ADMIN tạo qua /api/admin/users (tự sinh người bán);
+ * API này chỉ còn dùng để XEM danh sách (frontend cũ) – không nên tạo người bán lẻ ở đây.
  * Đây là ngoại lệ có chủ đích; các module khác luôn đi Controller -> Service -> Repository.
  *
  * API: GET /api/sellers, POST /api/sellers, PUT /api/sellers/{id}

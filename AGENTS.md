@@ -51,7 +51,7 @@ report/                 báo cáo đồ án, slide
 ## 5. Lệnh thường dùng
 ```bash
 cd app && .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=demo"   # Windows; Linux: ./mvnw ...
-cd app && .\mvnw.cmd spring-boot:run                                      # chạy thật (cần APP_PASSWORD, APP_OWNER_PIN)
+cd app && .\mvnw.cmd spring-boot:run                                      # chạy thật (cần DB_PASSWORD, APP_PASSWORD của ADMIN đầu tiên)
 cd app && .\mvnw.cmd test                                                 # unit test (không cần cài Maven – Maven Wrapper)
 java -jar plantuml.jar -tpng docs/design/*.puml                    # vẽ lại sơ đồ
 ```
@@ -66,3 +66,5 @@ java -jar plantuml.jar -tpng docs/design/*.puml                    # vẽ lại 
 - Lỗi nghiệp vụ: ném `ApiException` (có `code` để frontend xử lý).
 - Frontend: mỗi trang 1 file HTML trong `static/`, dùng `Api.get/post…` trong `js/api.js`, menu từ `js/layout.js`.
 - Chỗ chưa làm đánh dấu `TODO (giai đoạn N – Fxx)`.
+- **Phân quyền (D15)** đặt tập trung trong `config/SecurityConfig` theo URL + method. Thêm API mới → thêm luật quyền ở đó **và** cập nhật cột quyền trong `docs/frontendInstruction.md`. Lấy người đang dùng trong controller bằng `@AuthenticationPrincipal AppUserPrincipal me` (không nhận `sellerId` / `userId` từ client).
+- Mật khẩu và PIN luôn băm bằng `PasswordEncoder` (bcrypt); không bao giờ trả về trong API hay ghi log.

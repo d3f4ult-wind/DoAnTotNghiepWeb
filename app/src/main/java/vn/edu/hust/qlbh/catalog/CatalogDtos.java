@@ -13,7 +13,7 @@ import java.math.BigDecimal;
  * DTO (Data Transfer Object) là gì? Class chỉ chứa dữ liệu để trao đổi với frontend.
  * Tại sao không trả thẳng Entity?
  *   - Entity có quan hệ LAZY (category, supplier) -> đổi sang JSON dễ lỗi hoặc kéo theo cả CSDL.
- *   - Chọn được trường nào lộ ra ngoài (sau D15: ẩn giá nhập với nhân viên).
+ *   - Chọn được trường nào lộ ra ngoài.
  *   - Đổi cấu trúc bảng không làm vỡ API của frontend.
  *
  * Các annotation kiểm tra dữ liệu (chỉ có hiệu lực khi controller ghi @Valid):

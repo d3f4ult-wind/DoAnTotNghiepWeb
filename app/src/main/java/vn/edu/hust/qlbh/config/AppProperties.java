@@ -7,39 +7,38 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *
  * Ví dụ trong application.yml:
  *   app:
- *     owner:
- *       unlock-minutes: 10
- * thì trong Java đọc được bằng: props.owner().unlockMinutes()  (= 10)
+ *     pin:
+ *       max-attempts: 5
+ * thì trong Java đọc được bằng: props.pin().maxAttempts()  (= 5)
  *
- * Spring tự đổi tên kiểu "unlock-minutes" (gạch nối, trong YAML) thành "unlockMinutes" (Java).
+ * Spring tự đổi tên kiểu "max-attempts" (gạch nối, trong YAML) thành "maxAttempts" (Java).
  * Muốn dùng ở class nào thì "tiêm" (inject) AppProperties vào constructor của class đó.
  *
- * @param initialUser tài khoản tạo ở lần chạy đầu (khi CSDL chưa có tài khoản nào)
- * @param owner       cấu hình PIN chủ cửa hàng
+ * @param initialUser tài khoản ADMIN tạo ở lần chạy đầu (khi CSDL chưa có tài khoản nào)
+ * @param pin         cấu hình đổi người bằng PIN (D15)
  * @param report      cấu hình báo cáo
  * @param security    cấu hình bảo mật
  */
 // prefix = "app": chỉ đọc các khoá bắt đầu bằng "app." trong application.yml
 @ConfigurationProperties(prefix = "app")
-public record AppProperties(InitialUser initialUser, Owner owner, Report report, Security security) {
+public record AppProperties(InitialUser initialUser, Pin pin, Report report, Security security) {
 
     /**
-     * app.initial-user.* – tài khoản đăng nhập tạo ở lần chạy đầu tiên.
+     * app.initial-user.* – tài khoản ADMIN tạo ở lần chạy đầu tiên (auth/InitialDataRunner).
      *
-     * @param username tên đăng nhập (biến môi trường APP_USERNAME)
+     * @param username tên đăng nhập (biến môi trường APP_USERNAME, mặc định "admin")
      * @param password mật khẩu (biến môi trường APP_PASSWORD) – không ghi thẳng vào file để khỏi lộ
      */
     public record InitialUser(String username, String password) {
     }
 
     /**
-     * app.owner.* – PIN chủ cửa hàng (cơ chế tạm thời D01, sẽ thay bằng D15).
+     * app.pin.* – chống đoán mò PIN khi đổi người (auth/UserSwitchService).
      *
-     * @param pin            PIN lần đầu (biến môi trường APP_OWNER_PIN)
-     * @param unlockMinutes  nhập PIN đúng thì xem báo cáo được trong bao nhiêu phút
-     * @param maxPinAttempts sai PIN bao nhiêu lần thì bị khoá tạm
+     * @param maxAttempts  sai PIN bao nhiêu lần liên tiếp thì bị khoá tạm
+     * @param blockMinutes khoá tạm bao nhiêu phút
      */
-    public record Owner(String pin, int unlockMinutes, int maxPinAttempts) {
+    public record Pin(int maxAttempts, int blockMinutes) {
     }
 
     /**

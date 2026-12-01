@@ -20,7 +20,8 @@ public final class OrderDtos {
     /**
      * XÁC NHẬN ĐƠN (D18): frontend gửi toàn bộ giỏ hàng + thông tin thanh toán trong một lần.
      *
-     * @param sellerId           người bán (tạm thời – D15 sẽ bỏ, lấy theo người đăng nhập)
+     * @param sellerId           KHÔNG CÒN DÙNG từ D15 – người bán = người đang đăng nhập. Vẫn nhận (và bỏ qua)
+     *                           để frontend cũ không bị lỗi; sẽ xoá khi frontend cập nhật.
      * @param paymentMethod      CASH / TRANSFER, bắt buộc
      * @param discountAmount     giảm giá trên tổng đơn, null = 0
      * @param paidAmount         tiền khách đã trả. null = trả đủ; nhỏ hơn tổng = đặt cọc / nợ; 0 = nợ toàn bộ
@@ -29,7 +30,7 @@ public final class OrderDtos {
      * @param items              các món, ít nhất 1
      */
     public record CreateOrderRequest(
-            @NotNull Long sellerId,
+            @Deprecated Long sellerId,
             @Size(max = 100) String customerName,
             @Size(max = 20) String customerPhone,
             @NotNull PaymentMethod paymentMethod,
@@ -120,4 +121,26 @@ public final class OrderDtos {
      */
     public record DailyRevenue(LocalDate day, long orderCount, BigDecimal revenue) {
     }
+
+    /**
+     * Doanh số một sản phẩm trong kỳ – "API nội bộ" cho báo cáo hàng bán chạy (D13).
+     *
+     * @param quantitySold tổng số lượng bán
+     * @param revenue      tổng thành tiền (chưa trừ giảm giá tổng đơn)
+     * @param orderCount   số đơn có sản phẩm này
+     */
+    public record ProductSales(Long productId, String productName, String unit,
+                               BigDecimal quantitySold, BigDecimal revenue, long orderCount) {
+    }
+
+    /**
+     * Giá vốn một ngày – "API nội bộ" cho báo cáo lợi nhuận gộp (D13).
+     *
+     * @param cost Σ (giá nhập lúc bán × số lượng) của các món bán trong ngày
+     */
+    public record DailyCost(LocalDate day, BigDecimal cost) {
+    }
+
+    /** Cách xếp hạng hàng bán chạy: theo số lượng hoặc theo doanh thu. */
+    public enum SalesRankBy { QUANTITY, REVENUE }
 }

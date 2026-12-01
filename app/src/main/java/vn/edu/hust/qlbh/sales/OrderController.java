@@ -4,7 +4,9 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import vn.edu.hust.qlbh.auth.AppUserPrincipal;
 import vn.edu.hust.qlbh.sales.OrderDtos.*;
 
 import java.time.LocalDate;
@@ -24,11 +26,16 @@ public class OrderController {
     /**
      * POST /api/orders – XÁC NHẬN ĐƠN (lưu đơn + trừ kho). Trả 201.
      * Thiếu hàng -> 409 INSUFFICIENT_STOCK (frontend hỏi "vẫn bán?").
+     *
+     * Người bán = người đang đăng nhập (D15) – lấy từ phiên, không tin giá trị frontend gửi lên.
+     *
+     * @param me người đang đăng nhập (@AuthenticationPrincipal: Spring Security tự truyền vào)
      */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public OrderResponse create(@Valid @RequestBody CreateOrderRequest req) {
-        return orderService.create(req);
+    public OrderResponse create(@Valid @RequestBody CreateOrderRequest req,
+                                @AuthenticationPrincipal AppUserPrincipal me) {
+        return orderService.create(req, me.sellerId());
     }
 
     /**
@@ -63,7 +70,7 @@ public class OrderController {
         return orderService.updatePayment(id, req);
     }
 
-    /** POST /api/orders/{id}/cancel – huỷ đơn đã hoàn thành, hoàn kho. (Sau D15: chỉ CHỦ.) */
+    /** POST /api/orders/{id}/cancel – huỷ đơn đã hoàn thành, hoàn kho. Chỉ CHỦ (SecurityConfig – D15). */
     @PostMapping("/{id}/cancel")
     public OrderResponse cancel(@PathVariable Long id) {
         return orderService.cancel(id);

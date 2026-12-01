@@ -33,13 +33,13 @@ public class InventoryController {
         return inventoryService.recentReceipts();
     }
 
-    /** POST /api/inventory/adjustments – kiểm kê. (Sau D15: chỉ CHỦ.) */
+    /** POST /api/inventory/adjustments – kiểm kê. Chỉ CHỦ (SecurityConfig – D15). */
     @PostMapping("/adjustments")
     public MovementResponse adjust(@Valid @RequestBody AdjustStockRequest req) {
         return inventoryService.adjust(req);
     }
 
-    /** GET /api/inventory/low-stock – hàng sắp hết / hết. Ai cũng xem được (không cần PIN). */
+    /** GET /api/inventory/low-stock – hàng sắp hết / hết. Chủ và nhân viên đều xem được. */
     @GetMapping("/low-stock")
     public List<ProductResponse> lowStock() {
         return inventoryService.lowStock();

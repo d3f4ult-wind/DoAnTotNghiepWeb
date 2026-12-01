@@ -75,4 +75,79 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, Long> {
             ORDER BY day
             """, nativeQuery = true)
     List<Object[]> revenueByDay(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    // =====================================================================
+    // THỐNG KÊ cho module báo cáo (giai đoạn 2 – F13, F14, F15). Đều là SQL thuần (nativeQuery)
+    // và CHỈ tính đơn đã hoàn thành (status = 'COMPLETED'), không tính đơn đã huỷ.
+    // Mỗi dòng kết quả là một mảng Object[]; OrderService đổi sang record cho dễ dùng.
+    // =====================================================================
+
+    /**
+     * HÀNG BÁN CHẠY xếp theo SỐ LƯỢNG bán giảm dần.
+     *
+     * Mỗi dòng: [product_id, tên sản phẩm, đơn vị, tổng số lượng, tổng thành tiền, số đơn].
+     * Ví dụ: [1, "Ống nhựa PPR D20 (4m)", "cây", 85.00, 3825000, 31]
+     *
+     * Ghi chú:
+     *   - Tên / đơn vị lấy từ bản chụp trong dòng đơn (MAX(...) chỉ để thoả GROUP BY, mọi dòng giống nhau).
+     *   - "Thành tiền" là tổng line_total, CHƯA trừ giảm giá trên tổng đơn (giảm giá không chia được cho từng món).
+     *   - LIMIT :limit – lấy N dòng đầu.
+     */
+    @Query(value = """
+            SELECT i.product_id, MAX(i.product_name), MAX(i.unit),
+                   SUM(i.quantity), SUM(i.line_total), COUNT(DISTINCT o.id)
+            FROM sales_order_item i
+            JOIN sales_order o ON o.id = i.order_id
+            WHERE o.status = 'COMPLETED' AND o.order_date >= :from AND o.order_date < :to
+            GROUP BY i.product_id
+            ORDER BY SUM(i.quantity) DESC, SUM(i.line_total) DESC
+            LIMIT :limit
+            """, nativeQuery = true)
+    List<Object[]> bestSellersByQuantity(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to,
+                                         @Param("limit") int limit);
+
+    /**
+     * HÀNG BÁN CHẠY xếp theo DOANH THU giảm dần. Cột kết quả giống bestSellersByQuantity.
+     * Tại sao cần thêm cách xếp này? Đơn vị khác nhau (cái, thùng, m²) nên so số lượng không công bằng:
+     * bán 100 cái co nối 3.000đ chưa chắc "chạy" hơn 2 bộ điều hoà 9 triệu.
+     */
+    @Query(value = """
+            SELECT i.product_id, MAX(i.product_name), MAX(i.unit),
+                   SUM(i.quantity), SUM(i.line_total), COUNT(DISTINCT o.id)
+            FROM sales_order_item i
+            JOIN sales_order o ON o.id = i.order_id
+            WHERE o.status = 'COMPLETED' AND o.order_date >= :from AND o.order_date < :to
+            GROUP BY i.product_id
+            ORDER BY SUM(i.line_total) DESC, SUM(i.quantity) DESC
+            LIMIT :limit
+            """, nativeQuery = true)
+    List<Object[]> bestSellersByRevenue(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to,
+                                        @Param("limit") int limit);
+
+    /**
+     * Lần BÁN GẦN NHẤT của từng sản phẩm (dùng tìm hàng bán chậm).
+     * Mỗi dòng: [product_id, thời điểm bán gần nhất]. Sản phẩm chưa bán lần nào thì không có dòng.
+     */
+    @Query(value = """
+            SELECT i.product_id, MAX(o.order_date)
+            FROM sales_order_item i
+            JOIN sales_order o ON o.id = i.order_id
+            WHERE o.status = 'COMPLETED'
+            GROUP BY i.product_id
+            """, nativeQuery = true)
+    List<Object[]> lastSoldAtByProduct();
+
+    /**
+     * GIÁ VỐN theo ngày = Σ (giá nhập lúc bán × số lượng) của các món trong đơn hoàn thành.
+     * Mỗi dòng: [ngày, giá vốn]. Dùng cùng revenueByDay để tính lợi nhuận gộp.
+     */
+    @Query(value = """
+            SELECT DATE(o.order_date) AS day, SUM(i.cost_price * i.quantity) AS cost
+            FROM sales_order_item i
+            JOIN sales_order o ON o.id = i.order_id
+            WHERE o.status = 'COMPLETED' AND o.order_date >= :from AND o.order_date < :to
+            GROUP BY DATE(o.order_date)
+            ORDER BY day
+            """, nativeQuery = true)
+    List<Object[]> costByDay(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 }

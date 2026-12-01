@@ -56,7 +56,8 @@ E:\DoAnTotNghiepWeb\
 │
 ├── scripts\
 │   ├── gen_demo_data.py       ← Sinh V900: dữ liệu giả lập (47 sản phẩm / 7 nhóm hàng / 3 người bán)
-│   └── gen_demo_orders.py     ← Sinh V901: ~145 đơn bán mẫu 60 ngày gần nhất (doanh thu, nợ, huỷ, sổ kho khớp tồn)
+│   ├── gen_demo_orders.py     ← Sinh V901: ~145 đơn bán mẫu 60 ngày gần nhất (doanh thu, nợ, huỷ, sổ kho khớp tồn)
+│   └── gen_demo_users.py      ← Sinh V902: 5 tài khoản demo theo vai trò (mật khẩu / PIN băm bcrypt)
 │
 └── app\                       ← TOÀN BỘ CODE (một ứng dụng Spring Boot gồm cả backend và frontend)
     ├── pom.xml                ← Khai báo thư viện (Spring Boot, MySQL, Flyway, Apache POI, Lombok) cho Maven
@@ -99,13 +100,13 @@ Ngoài ra có **DTO** (`...Dtos.java`, viết bằng `record`): định nghĩa d
 | Thư mục | Chức năng | File chính |
 |---|---|---|
 | `QlbhApplication.java` | Điểm khởi động ứng dụng (hàm `main`) | – |
-| `auth\` | **Đăng nhập** và **PIN chủ cửa hàng** để xem báo cáo | `AppUser` (tài khoản), `DbUserDetailsService` (Spring Security lấy tài khoản từ CSDL), `InitialDataRunner` (tạo tài khoản + PIN lần chạy đầu), `OwnerPinService` (kiểm tra PIN, khoá khi sai nhiều lần), `OwnerPinInterceptor` (chặn API báo cáo nếu chưa nhập PIN), `AuthController` (`/api/csrf`, `/api/me`, `/api/owner/unlock`) |
+| `auth\` | **Đăng nhập, vai trò, đổi người bằng PIN, quản lý tài khoản** (D15) | `Role` (ADMIN / OWNER / STAFF), `AppUser` (tài khoản), `AppUserPrincipal` ("người đang đăng nhập" trong phiên), `DbUserDetailsService` (Spring Security lấy tài khoản từ CSDL), `UserSwitchService` (kiểm PIN khi đổi người, khoá khi sai nhiều lần), `AccountService` (ADMIN tạo / sửa / khoá tài khoản; tự đổi mật khẩu / PIN), `InitialDataRunner` (tạo ADMIN đầu tiên khi CSDL trống), `AuthController` (`/api/csrf`, `/api/me`, `/api/session/...`), `AdminUserController` (`/api/admin/users`) |
 | `catalog\` | **Danh mục**: nhóm hàng, nhà phân phối, sản phẩm | `Category`, `Supplier`, `Product` (entity), `ProductRepository` (tìm kiếm, khoá dòng khi bán), `CatalogService`, `CatalogController` (`/api/categories`, `/api/suppliers`, `/api/products`) |
-| `seller\` | **Người bán** (Bố, Mẹ, Con gái) – chọn trên mỗi đơn | `Seller`, `SellerController` (`/api/sellers`) |
+| `seller\` | **Người bán** – tên ghi trên đơn; mỗi tài khoản CHỦ / NHÂN VIÊN nối với 1 người bán (`app_user.seller_id`) | `Seller`, `SellerService` (tạo / đổi tên khi ADMIN quản lý tài khoản), `SellerController` (`/api/sellers`) |
 | `sales\` | **Bán hàng** – phần quan trọng nhất | `SalesOrder` (đơn), `SalesOrderItem` (dòng hàng), `PaymentMethod` / `PaymentStatus` (tiền mặt–chuyển khoản / trả đủ–đặt cọc–nợ), `OrderService` (**lưu đơn + trừ kho trong 1 transaction**), `OrderController` (`/api/orders`) |
 | `inventory\` | **Kho**: nhập hàng, kiểm kê, hàng sắp hết, sổ kho | `StockLedger` (**nơi duy nhất được đổi tồn kho**), `StockMovement` (sổ kho), `StockReceipt` (phiếu nhập), `InventoryService`, `InventoryController` (`/api/inventory/...`) |
-| `report\` | **Báo cáo** (cần PIN) | `ReportService` (doanh thu ngày/tuần/tháng), `ExcelExportService` (xuất Excel mẫu S1a – chưa làm), `ReportController` (`/api/reports/...`) |
-| `config\` | Cấu hình | `SecurityConfig` (đăng nhập, ghi nhớ 30 ngày, CSRF), `WebConfig` (gắn kiểm tra PIN), `AppProperties` (đọc khối `app:` trong application.yml) |
+| `report\` | **Báo cáo** (chỉ CHỦ) | `ReportService` (doanh thu ngày/tuần/tháng, bán chạy, bán chậm, lợi nhuận gộp), `ExcelExportService` (xuất Excel mẫu S1a – chưa làm), `ReportController` (`/api/reports/...`) |
+| `config\` | Cấu hình | `SecurityConfig` (đăng nhập, ghi nhớ 30 ngày, CSRF, **bảng phân quyền theo vai trò**), `AppProperties` (đọc khối `app:` trong application.yml) |
 | `common\` | Dùng chung | `ApiException` (lỗi nghiệp vụ có mã), `GlobalExceptionHandler` (đổi lỗi thành JSON cho frontend), `Money` (làm tròn tiền VND) |
 
 ### 4.3. Ví dụ: chuyện gì xảy ra khi bấm "Lưu đơn"?
@@ -122,19 +123,20 @@ Ngoài ra có **DTO** (`...Dtos.java`, viết bằng `record`): định nghĩa d
 
 | Đường dẫn | Dùng để làm gì |
 |---|---|
-| `application.yml` | Cấu hình chính: kết nối MySQL, thời gian giữ phiên, tài khoản/PIN lần đầu (lấy từ biến môi trường) |
+| `application.yml` | Cấu hình chính: kết nối MySQL, thời gian giữ phiên, tài khoản ADMIN lần đầu (lấy từ biến môi trường), số lần sai PIN, số ngày "bán chậm" |
 | `application-demo.yml` | Cấu hình chế độ **demo**: dùng CSDL riêng `qlbh_demo` + nạp dữ liệu giả lập |
 | `db\migration\V1__init_schema.sql` | Tạo toàn bộ bảng CSDL. **Flyway** tự chạy khi khởi động. Muốn đổi bảng → thêm file `V2__...sql`, không sửa V1 |
-| `db\demo\V900__demo_data.sql`, `V901__demo_orders.sql` | Dữ liệu giả lập (sản phẩm; đơn bán 60 ngày), **chỉ nạp ở chế độ demo**, không bao giờ vào CSDL thật của cửa hàng |
+| `db\migration\V2__roles_and_pin.sql` | Thêm vai trò, PIN, tên hiển thị, khoá tài khoản, nối người bán vào bảng `app_user` (D15) |
+| `db\demo\V900__demo_data.sql`, `V901__demo_orders.sql`, `V902__demo_users.sql` | Dữ liệu giả lập (sản phẩm; đơn bán 60 ngày; 5 tài khoản demo), **chỉ nạp ở chế độ demo**, không bao giờ vào CSDL thật của cửa hàng |
 | `static\` | **FRONTEND** – bản khởi đầu HTML + Bootstrap + JS thuần; người làm frontend được thay bằng framework tuỳ chọn, build ra file tĩnh đặt vào đây (D19). Bắt buộc responsive |
 | `static\login.html` | Trang đăng nhập ✅ |
 | `static\products.html` + `js\products.js` | Sản phẩm, nhóm hàng, nhà phân phối (thêm / sửa / ẩn), tìm kiếm, còn / sắp hết / hết ✅ |
 | `static\index.html` + `js\sale.js` | Màn hình **bán hàng** (trang chủ): giỏ hàng nháp → xác nhận + thanh toán / huỷ, xử lý thiếu hàng ✅ |
 | `static\inventory.html` + `js\inventory.js` | Kho: hàng sắp hết, nhập hàng, kiểm kê, sổ kho ✅ |
 | `static\orders.html` + `js\orders.js` | Lịch sử đơn, lọc đơn còn nợ, thu nợ, huỷ đơn ✅ |
-| `static\reports.html` + `js\reports.js` | Báo cáo doanh thu ngày / tuần / tháng (PIN chủ, biểu đồ Chart.js) ✅ |
+| `static\reports.html` + `js\reports.js` | Báo cáo doanh thu ngày / tuần / tháng (biểu đồ Chart.js) ✅ – cần cập nhật theo D15: bỏ hỏi PIN, thêm bán chạy / bán chậm / lợi nhuận |
 | `static\js\ui.js` | Tiện ích giao diện dùng chung: thông báo, hộp xác nhận, định dạng tiền / ngày, chống XSS (`esc`) |
-| `static\js\api.js` | Hàm gọi backend dùng chung: tự gửi CSRF token, tự chuyển về đăng nhập, tự hỏi PIN chủ |
+| `static\js\api.js` | Hàm gọi backend dùng chung: tự gửi CSRF token, tự chuyển về đăng nhập (`withOwnerPin` là phần cũ, sẽ bỏ) |
 | `static\js\layout.js` | Thanh menu dùng chung cho mọi trang |
 | `static\css\app.css` | Giao diện chữ to, nút lớn cho người lớn tuổi |
 
@@ -154,9 +156,19 @@ cd E:\DoAnTotNghiepWeb\app
 $env:DB_PASSWORD="mat-khau-root-mysql"
 .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=demo"
 ```
-Mở http://localhost:8080 → đăng nhập `demo` / `demo123`. PIN chủ (khi xem báo cáo): `1234`.
+Mở http://localhost:8080 → đăng nhập bằng tài khoản demo (D15):
 
-**Chạy như thật** (CSDL trống `qlbh`): đặt thêm `APP_USERNAME`, `APP_PASSWORD`, `APP_OWNER_PIN` (xem `.env.example`) rồi `.\mvnw.cmd spring-boot:run`. Lần đầu chạy, ứng dụng tự tạo bảng và tài khoản.
+| Tên đăng nhập / mật khẩu | PIN đổi người | Vai trò |
+|---|---|---|
+| `me` / `me123` | `2222` | CHỦ (Mẹ) – thử mọi chức năng + báo cáo |
+| `bo` / `bo123` | `1111` | CHỦ (Bố) |
+| `con` / `con123` | `3333` | CHỦ (Con gái) |
+| `nhanvien` / `nhanvien123` | `4444` | NHÂN VIÊN – bị chặn báo cáo, huỷ đơn, kiểm kê, sửa danh mục |
+| `admin` / `admin123` | – | ADMIN – chỉ quản lý tài khoản |
+
+> Đã chạy bản demo cũ (tài khoản `demo`) → xoá CSDL demo **một lần** để nạp lại: `mysql -u root -p -e "DROP DATABASE IF EXISTS qlbh_demo;"`
+
+**Chạy như thật** (CSDL trống `qlbh`): đặt thêm `APP_USERNAME`, `APP_PASSWORD` (xem `.env.example`) rồi `.\mvnw.cmd spring-boot:run`. Lần đầu chạy, ứng dụng tự tạo bảng và **một tài khoản ADMIN**; đăng nhập ADMIN rồi tạo tài khoản cho bố, mẹ, con gái (mỗi người một mật khẩu + PIN).
 
 **Chạy unit test:** `.\mvnw.cmd test`
 
@@ -168,13 +180,15 @@ Mở http://localhost:8080 → đăng nhập `demo` / `demo123`. PIN chủ (khi 
 
 | Nhóm | Endpoint | Ghi chú |
 |---|---|---|
-| Đăng nhập | `POST /login`, `POST /logout`, `GET /api/csrf`, `GET /api/me` | |
-| Danh mục | `GET/POST/PUT/DELETE /api/categories`, `/api/suppliers`, `/api/products?q=&categoryId=` | DELETE = ẩn, không xoá thật |
-| Người bán | `GET/POST/PUT /api/sellers` | |
-| Bán hàng | `POST /api/orders`, `GET /api/orders?from=&to=&sellerId=&paymentStatus=&unpaidOnly=`, `GET /api/orders/{id}`, `PATCH /api/orders/{id}/payment`, `POST /api/orders/{id}/cancel` | |
-| Kho | `POST /api/inventory/receipts`, `GET /api/inventory/receipts`, `POST /api/inventory/adjustments`, `GET /api/inventory/low-stock`, `GET /api/inventory/movements?productId=` | |
-| PIN chủ | `POST /api/owner/unlock`, `POST /api/owner/lock` | |
-| Báo cáo (cần PIN) | `GET /api/reports/revenue?from=&to=&groupBy=DAY\|WEEK\|MONTH` | best-sellers, slow-moving, gross-profit, revenue/export: giai đoạn 2 |
+| Đăng nhập | `POST /login`, `POST /logout`, `GET /api/csrf`, `GET /api/me`, `POST /api/me/password`, `POST /api/me/pin` | Mọi vai trò |
+| Đổi người | `GET /api/session/users`, `POST /api/session/switch` | Mọi vai trò |
+| Quản lý tài khoản | `GET/POST /api/admin/users`, `PUT /api/admin/users/{id}`, `POST /api/admin/users/{id}/reset-password`, `.../reset-pin` | **Chỉ ADMIN** |
+| Danh mục | `GET/POST/PUT/DELETE /api/categories`, `/api/suppliers`, `/api/products?q=&categoryId=` | DELETE = ẩn, không xoá thật. Thêm / sửa / ẩn: **chỉ CHỦ** |
+| Người bán | `GET/POST/PUT /api/sellers` | Thêm / sửa: chỉ CHỦ. Thường tự sinh khi ADMIN tạo tài khoản |
+| Bán hàng | `POST /api/orders`, `GET /api/orders?from=&to=&sellerId=&paymentStatus=&unpaidOnly=`, `GET /api/orders/{id}`, `PATCH /api/orders/{id}/payment`, `POST /api/orders/{id}/cancel` | Người bán = người đang dùng. Huỷ đơn: **chỉ CHỦ** |
+| Kho | `POST /api/inventory/receipts`, `GET /api/inventory/receipts`, `POST /api/inventory/adjustments`, `GET /api/inventory/low-stock`, `GET /api/inventory/movements?productId=` | Kiểm kê: **chỉ CHỦ** |
+| (cũ) PIN chủ | `POST /api/owner/unlock`, `POST /api/owner/lock` | Chỉ giữ tương thích giao diện cũ, sẽ xoá |
+| Báo cáo | `GET /api/reports/revenue`, `/best-sellers`, `/slow-moving`, `/gross-profit` | **Chỉ CHỦ**. `revenue/export` (Excel) chưa làm |
 
 ---
 

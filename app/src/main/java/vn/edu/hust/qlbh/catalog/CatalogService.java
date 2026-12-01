@@ -231,6 +231,14 @@ public class CatalogService {
     }
 
     /**
+     * Sản phẩm đang kinh doanh và còn tồn (cho module báo cáo tìm hàng bán chậm – F14).
+     */
+    @Transactional(readOnly = true)
+    public List<ProductResponse> activeProductsInStock() {
+        return productRepository.findActiveInStock().stream().map(ProductResponse::from).toList();
+    }
+
+    /**
      * Lấy entity nhà phân phối theo id (cho module kho khi lập phiếu nhập).
      *
      * @throws ApiException NOT_FOUND

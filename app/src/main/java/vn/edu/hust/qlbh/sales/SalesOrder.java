@@ -39,7 +39,7 @@ public class SalesOrder {
     @Column(nullable = false)
     private LocalDateTime orderDate;
 
-    /** Người bán. TODO (D15): đổi thành tài khoản người dùng (app_user). */
+    /** Người bán = người bán gắn với tài khoản đang đăng nhập lúc xác nhận đơn (D15). */
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "seller_id")
     private Seller seller;

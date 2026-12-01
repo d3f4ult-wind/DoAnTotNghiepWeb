@@ -45,13 +45,14 @@ public class OrderService {
 
     private final SalesOrderRepository orderRepository;
     private final CatalogService catalogService;
-    private final SellerRepository sellerRepository;   // TODO (D15): bỏ, người bán = người đăng nhập
+    /** Đọc người bán (module seller). Ngoại lệ D13 có chủ đích: module rất nhỏ, chỉ đọc theo id. */
+    private final SellerRepository sellerRepository;
     private final StockLedger stockLedger;
 
     /**
      * XÁC NHẬN ĐƠN: kiểm tra tồn -> tính tiền -> thanh toán -> lưu đơn -> trừ kho.
      *
-     * Ví dụ: Mẹ bán 5 cây ống PPR (45.000đ) + 2 thùng gạch 60x60 (sửa giá 300.000đ), giảm 20.000đ,
+     * Ví dụ: Mẹ (đang đăng nhập) bán 5 cây ống PPR (45.000đ) + 2 thùng gạch 60x60 (sửa giá 300.000đ), giảm 20.000đ,
      * khách cọc 200.000đ tiền mặt
      *   -> tiền hàng 225.000 + 600.000 = 825.000 ; tổng 805.000 ; PARTIAL, còn nợ 605.000
      *   -> mã đơn HD261129-00015 ; tồn ống PPR −5, gạch −2 ; sổ kho thêm 2 dòng SALE.
@@ -59,20 +60,26 @@ public class OrderService {
      * Tại sao kiểm tra tồn SAU khi khoá? Nếu kiểm tra trước rồi mới khoá, trong khoảng giữa
      * người khác có thể đã bán mất món cuối cùng (xem ProductRepository.findAllByIdForUpdate).
      *
-     * @param req toàn bộ giỏ hàng + thông tin thanh toán
+     * @param req      toàn bộ giỏ hàng + thông tin thanh toán
+     * @param sellerId người bán = người bán gắn với tài khoản đang đăng nhập (D15); trường sellerId trong req bị bỏ qua
      * @return đơn vừa tạo (kèm món, số còn nợ)
      * @throws InsufficientStockException INSUFFICIENT_STOCK (409) – thiếu hàng và chưa xác nhận "vẫn bán"
-     * @throws ApiException NOT_FOUND (người bán / sản phẩm); INVALID_DISCOUNT, INVALID_PAYMENT (400)
+     * @throws ApiException NO_SELLER (400) – tài khoản không gắn người bán; NOT_FOUND (người bán / sản phẩm);
+     *                      INVALID_DISCOUNT, INVALID_PAYMENT (400)
      */
     // @Transactional: Spring tự mở giao dịch CSDL trước khi chạy hàm, tự COMMIT khi chạy xong.
     // Nếu hàm ném RuntimeException (ApiException là một loại RuntimeException) thì Spring ROLLBACK – huỷ mọi thay đổi.
     @Transactional
-    public OrderResponse create(CreateOrderRequest req) {
-        // Bước 1: Tìm người bán, phải đang hoạt động.
+    public OrderResponse create(CreateOrderRequest req, Long sellerId) {
+        // Bước 1: Người bán = người đang đăng nhập; phải đang hoạt động.
+        // (ADMIN không có người bán – nhưng SecurityConfig đã chặn ADMIN gọi API bán hàng từ trước.)
+        if (sellerId == null) {
+            throw ApiException.badRequest("NO_SELLER", "Tài khoản này không gắn với người bán nào");
+        }
         // .filter(Seller::isActive): nếu người bán đã nghỉ thì coi như không tìm thấy (Optional thành rỗng).
-        Seller seller = sellerRepository.findById(req.sellerId())
+        Seller seller = sellerRepository.findById(sellerId)
                 .filter(Seller::isActive)
-                .orElseThrow(() -> ApiException.notFound("Người bán", req.sellerId()));
+                .orElseThrow(() -> ApiException.notFound("Người bán", sellerId));
 
         // Bước 2: Gộp số lượng theo sản phẩm – một sản phẩm có thể nằm ở nhiều dòng trong giỏ.
         // Ví dụ giỏ có 2 dòng "ống PPR × 3" và "ống PPR × 2" -> cần kiểm tra tồn với tổng 5.
@@ -238,7 +245,7 @@ public class OrderService {
 
     /**
      * HUỶ ĐƠN ĐÃ HOÀN THÀNH: hoàn lại kho cho từng món, cũng trong MỘT transaction.
-     * (Huỷ đơn NHÁP không gọi API – frontend chỉ xoá giỏ hàng.) Sau D15: chỉ vai trò CHỦ được huỷ.
+     * (Huỷ đơn NHÁP không gọi API – frontend chỉ xoá giỏ hàng.) Chỉ vai trò CHỦ được huỷ (SecurityConfig – D15).
      *
      * Ví dụ: huỷ HD261129-00015 -> ống PPR +5, gạch +2 (sổ kho ghi CANCEL_SALE); đơn không còn tính vào doanh thu.
      *
@@ -285,6 +292,57 @@ public class OrderService {
                 .toList();
     }
 
+    /**
+     * HÀNG BÁN CHẠY trong kỳ – "API nội bộ" cho module báo cáo (F13, D13).
+     *
+     * Ví dụ: bestSellers(1/11, 30/11, 10, QUANTITY) -> 10 sản phẩm bán nhiều nhất tháng 11 theo số lượng.
+     *
+     * @param from   ngày bắt đầu (bao gồm)
+     * @param to     ngày kết thúc (bao gồm)
+     * @param limit  lấy bao nhiêu sản phẩm
+     * @param rankBy xếp theo số lượng hay doanh thu
+     */
+    @Transactional(readOnly = true)
+    public List<ProductSales> bestSellers(LocalDate from, LocalDate to, int limit, SalesRankBy rankBy) {
+        LocalDateTime start = from.atStartOfDay();
+        LocalDateTime end = to.plusDays(1).atStartOfDay();
+        // Chọn câu truy vấn theo cách xếp hạng (toán tử 3 ngôi).
+        List<Object[]> rows = rankBy == SalesRankBy.REVENUE
+                ? orderRepository.bestSellersByRevenue(start, end, limit)
+                : orderRepository.bestSellersByQuantity(start, end, limit);
+        // Đổi từng dòng Object[] sang record. ((Number) x).longValue(): đổi số kiểu bất kỳ của MySQL sang long.
+        return rows.stream()
+                .map(r -> new ProductSales(((Number) r[0]).longValue(), (String) r[1], (String) r[2],
+                        toBigDecimal(r[3]), toBigDecimal(r[4]), ((Number) r[5]).longValue()))
+                .toList();
+    }
+
+    /**
+     * Thời điểm bán gần nhất của từng sản phẩm – "API nội bộ" cho báo cáo hàng bán chậm (F14, D13).
+     *
+     * @return Map "productId -> lần bán gần nhất"; sản phẩm chưa bán lần nào thì không có trong Map
+     */
+    @Transactional(readOnly = true)
+    public Map<Long, LocalDateTime> lastSoldAtByProduct() {
+        Map<Long, LocalDateTime> result = new HashMap<>();
+        for (Object[] r : orderRepository.lastSoldAtByProduct()) {
+            result.put(((Number) r[0]).longValue(), toLocalDateTime(r[1]));
+        }
+        return result;
+    }
+
+    /**
+     * Giá vốn theo ngày – "API nội bộ" cho báo cáo lợi nhuận gộp (F15, D13).
+     *
+     * @return một phần tử cho mỗi ngày có bán hàng
+     */
+    @Transactional(readOnly = true)
+    public List<DailyCost> dailyCost(LocalDate from, LocalDate to) {
+        return orderRepository.costByDay(from.atStartOfDay(), to.plusDays(1).atStartOfDay()).stream()
+                .map(r -> new DailyCost(toLocalDate(r[0]), Money.round(toBigDecimal(r[1]))))
+                .toList();
+    }
+
     // ===== Hàm phụ dùng riêng trong class =====
 
     /** Lấy đơn kèm người bán và món; không có -> NOT_FOUND. */
@@ -305,6 +363,20 @@ public class OrderService {
             return d.toLocalDate();
         }
         return LocalDate.parse(value.toString());
+    }
+
+    /**
+     * Đổi giá trị ngày giờ do MySQL trả về thành LocalDateTime
+     * (tuỳ driver là java.sql.Timestamp hoặc LocalDateTime).
+     */
+    private static LocalDateTime toLocalDateTime(Object value) {
+        if (value instanceof LocalDateTime t) {
+            return t;
+        }
+        if (value instanceof java.sql.Timestamp t) {
+            return t.toLocalDateTime();
+        }
+        return LocalDateTime.parse(value.toString().replace(' ', 'T'));
     }
 
     /** Đổi giá trị tổng tiền do MySQL trả về thành BigDecimal (null -> 0). */

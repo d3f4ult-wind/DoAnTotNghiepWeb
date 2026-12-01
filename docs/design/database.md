@@ -6,9 +6,9 @@ Quy ước: tiền `DECIMAL(15,0)` (VND, không lẻ); số lượng `DECIMAL(12
 
 | Bảng | Mục đích | Ghi chú thiết kế |
 |---|---|---|
-| `app_user` | Tài khoản đăng nhập chung của cửa hàng | Mật khẩu băm BCrypt |
-| `app_setting` | Cấu hình dạng key–value | `OWNER_PIN_HASH`: PIN chủ (BCrypt) |
-| `seller` | Người bán (Bố, Mẹ, Con gái) | Chọn trên mỗi đơn, không phải tài khoản riêng (D01) |
+| `app_user` | Tài khoản đăng nhập, mỗi người một tài khoản (D15) | Mật khẩu + PIN băm BCrypt; `role` ADMIN / OWNER / STAFF; `active` (khoá thay cho xoá); `seller_id` → `seller` (UNIQUE, NULL với ADMIN). Thêm ở `V2__roles_and_pin.sql` |
+| `app_setting` | Cấu hình dạng key–value | Hiện không dùng khoá nào (`OWNER_PIN_HASH` đã xoá ở V2 – D15); giữ cho cấu hình sau này |
+| `seller` | Người bán (Bố, Mẹ, Con gái) | Tên ghi trên đơn. Từ D15: mỗi tài khoản CHỦ / NHÂN VIÊN nối với đúng 1 người bán; đơn tự ghi người bán = người đang dùng |
 | `category` | Nhóm hàng | Tùy chỉnh, không gắn cứng 7 nhóm |
 | `supplier` | Nhà phân phối | Yêu cầu KH (câu 15) |
 | `product` | Sản phẩm + tồn kho hiện tại | `stock_qty` = tồn hiện tại; `low_stock_threshold` riêng từng SP |

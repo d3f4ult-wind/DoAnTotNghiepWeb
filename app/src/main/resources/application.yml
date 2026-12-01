@@ -27,13 +27,12 @@ server:
         same-site: lax
 
 app:
-  initial-user:               # Chỉ dùng lần chạy đầu tiên khi bảng app_user còn trống
-    username: ${APP_USERNAME:cuahang}
+  initial-user:               # Tài khoản ADMIN tạo ở lần chạy đầu tiên khi bảng app_user còn trống (D15)
+    username: ${APP_USERNAME:admin}
     password: ${APP_PASSWORD:}
-  owner:
-    pin: ${APP_OWNER_PIN:}    # PIN chủ cửa hàng để xem báo cáo (chỉ dùng lần đầu)
-    unlock-minutes: 10
-    max-pin-attempts: 5
+  pin:                        # Đổi người bằng PIN trên máy chung (D15)
+    max-attempts: 5           # sai PIN liên tiếp bao nhiêu lần thì khoá tạm
+    block-minutes: 5          # khoá tạm bao nhiêu phút
   report:
     slow-moving-days: 30
   security:

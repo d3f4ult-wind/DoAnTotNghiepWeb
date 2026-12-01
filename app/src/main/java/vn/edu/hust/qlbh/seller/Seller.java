@@ -8,11 +8,11 @@ import lombok.Setter;
 /**
  * ENTITY "Người bán" – bảng seller (Bố, Mẹ, Con gái).
  *
- * Mỗi đơn hàng ghi lại ai bán. Hiện người bán được CHỌN trên màn hình bán hàng,
- * không phải tài khoản đăng nhập.
+ * Mỗi đơn hàng ghi lại ai bán (cột sales_order.seller_id).
  *
- * TODO (D15 – sau demo): gộp vào bảng tài khoản app_user. Người bán = người đang đăng nhập,
- * bảng seller và module này sẽ bỏ.
+ * Từ D15: mỗi tài khoản CHỦ / NHÂN VIÊN (bảng app_user) gắn với đúng một người bán (app_user.seller_id).
+ * Người bán được tạo / đổi tên / ngừng tự động khi ADMIN quản lý tài khoản (seller/SellerService).
+ * Giữ bảng riêng (không gộp vào app_user) để đơn hàng cũ và dữ liệu demo không phải đổi.
  */
 @Entity
 @Table(name = "seller")

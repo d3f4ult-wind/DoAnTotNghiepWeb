@@ -35,13 +35,17 @@
 - [x] Toàn bộ backend comment chi tiết theo phong cách B + C (AGENTS.md quy tắc 9)
 - [x] (Người làm frontend) Màn hình bán hàng: giỏ hàng (đơn nháp) → Xác nhận (thanh toán) / Huỷ (D18) – theo docs/frontendInstruction.md
 - [x] (Người làm frontend) Màn hình nhập hàng, lịch sử đơn (cơ bản)
-- [ ] Dùng tạm tài khoản chung (D01) – ghi rõ khi demo là bước trung gian
+- [x] ~~Dùng tạm tài khoản chung (D01)~~ – không cần nữa: D15 đã làm xong trước demo (01/12)
 
-## Ngay sau demo — Tài khoản & phân quyền (D15)
-- [ ] Migration V2: `app_user` thêm vai trò (ADMIN/OWNER/STAFF), PIN băm, tên hiển thị; gộp `seller` vào `app_user`
-- [ ] Đổi người nhanh bằng PIN trên máy chung; điện thoại đăng nhập tài khoản riêng
-- [ ] Chỉ OWNER xem báo cáo / huỷ đơn hoàn thành / kiểm kê; ADMIN chỉ quản lý tài khoản
-- [ ] Màn hình quản lý tài khoản cho ADMIN
+## Tài khoản & phân quyền (D15) — backend xong 01/12, làm trước demo
+- [x] Migration V2: `app_user` thêm vai trò (ADMIN/OWNER/STAFF), PIN băm, tên hiển thị, khoá; **giữ bảng `seller`**, nối bằng `app_user.seller_id` (xem D15 – ghi chú cài đặt)
+- [x] Đổi người nhanh bằng PIN trên máy chung (`/api/session/switch`); điện thoại đăng nhập tài khoản riêng
+- [x] Chỉ OWNER xem báo cáo / huỷ đơn hoàn thành / kiểm kê / sửa danh mục; ADMIN chỉ quản lý tài khoản (`SecurityConfig`)
+- [x] API quản lý tài khoản cho ADMIN (`/api/admin/users`) + tự đổi mật khẩu / PIN
+- [x] Dữ liệu demo V902: 5 tài khoản (admin, bo, me, con, nhanvien)
+- [ ] **SV chạy kiểm tra**: `DROP DATABASE qlbh_demo` → `mvnw test` → chạy demo, thử đổi người, thử nhân viên bị chặn báo cáo
+- [ ] (Frontend) Cập nhật theo `frontendInstruction.md` mục 7: thanh "Đang bán" + đổi người, ẩn chức năng theo vai trò, trang `admin.html`, bỏ ô chọn người bán / hỏi PIN chủ
+- [ ] Sau khi frontend xong: xoá API tương thích (`sellerId` trong đơn, `ownerUnlocked`, `/api/owner/*`)
 - [x] OrderService / InventoryService / ReportService không gọi thẳng repository module khác (D13)
 - [ ] Cập nhật Use Case (bản vẽ của SV `docs/design/usecase.drawio`) + ERD theo D15–D18
 
@@ -53,7 +57,7 @@
 - [ ] **CN 13/12: demo tại quán lần 1**, ghi góp ý
 
 ## Tuần 5 (14–20/12) — Giai đoạn 2
-- [ ] Bán chạy, bán chậm (30 ngày), lợi nhuận gộp
+- [x] Bán chạy, bán chậm (30 ngày), lợi nhuận gộp – **API xong 01/12** (đã đối chiếu SQL trên dữ liệu demo: lãi gộp ~20%); giao diện ⬜
 - [ ] Xuất Excel theo mẫu S1a-HKD
 - [ ] Kiểm kê điều chỉnh, tra đơn theo sản phẩm
 - [ ] Sửa theo góp ý lần 1
@@ -78,3 +82,4 @@
 - 2026-11-29 (khuya) — Chốt phong cách comment B + C (ưu tiên B, không thẻ HTML). Viết lại toàn bộ 55 file Java theo phong cách mới; sửa ranh giới module (D13); thêm bộ lọc đơn còn nợ; thêm V901 đơn mẫu 60 ngày (đã chạy thử SQL trên MariaDB: 145 đơn, tồn = tổng sổ kho, doanh thu ~72tr/tháng hợp hộ < 1 tỷ). Java mới kiểm tra cú pháp, CHƯA compile – cần SV chạy `.\mvnw.cmd test` và `spring-boot:run` demo.
 - 2026-11-29 (23h) — SV chạy thử: `mvnw test` 7/7 đạt; app demo khởi động OK; kiểm tra sơ các API ở huongdanchaytest.md mục 5 – chạy được (chưa kiểm kỹ logic). Ghi chú: máy dev dùng JDK 25 (JAVA_HOME = C:\Program Files\Java\jdk-25.0.5.1); console PowerShell cần `[Console]::OutputEncoding = [Text.Encoding]::UTF8` để log hiện đúng tiếng Việt. Tiếp theo: git + GitHub, giao frontendInstruction cho người làm frontend.
 - 2026-11-30 (0h) — Có frontend demo đủ 5 màn hình (bán hàng, sản phẩm, kho, đơn hàng, báo cáo) – HTML + Bootstrap + JS thuần, responsive (bảng → thẻ trên điện thoại, thanh xác nhận cố định ở đáy). AI rà soát: gọi đúng API, có chống XSS, thu nợ gửi đúng TỔNG đã trả. Tiếp theo: SV tự bấm thử trên PC + điện thoại, commit + nhánh backup.
+- 2026-12-01 — Lịch demo chưa có nên làm tiếp phần 4 + 5. **Phần 4 (báo cáo):** API bán chạy (theo số lượng / doanh thu), bán chậm (mặc định 30 ngày, cấu hình `app.report.slow-moving-days`), lợi nhuận gộp (theo ngày/tuần/tháng); 10 unit test. **Phần 5 (D15):** migration V2 (vai trò, PIN, khoá, `seller_id`), demo V902 (5 tài khoản), đổi người bằng PIN, API quản lý tài khoản ADMIN, phân quyền trong SecurityConfig; bỏ PIN chủ D01 (xoá OwnerPinService / OwnerPinInterceptor / WebConfig); thêm 9 unit test (UserSwitchServiceTest, AccountServiceTest). Giữ API tương thích để giao diện cũ chạy tiếp. Cập nhật frontendInstruction (mục 7 = việc frontend cần làm), decisions (D15 ghi chú cài đặt), requirements, README, AGENTS, database.md. Java mới kiểm tra cú pháp, **CHƯA compile** – cần SV: `DROP DATABASE qlbh_demo;` → `.\mvnw.cmd test` → chạy demo, đăng nhập `me/me123`, thử đổi người (PIN bo=1111, nhanvien=4444). Tiếp theo: xuất Excel S1a (F16) hoặc chuẩn bị triển khai cloud.

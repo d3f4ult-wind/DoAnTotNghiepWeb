@@ -81,4 +81,15 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             order by p.stockQty, p.name
             """)
     List<Product> findLowStock();
+
+    /**
+     * Sản phẩm đang kinh doanh và CÒN TỒN (> 0) – dùng cho báo cáo hàng bán chậm
+     * (hàng hết rồi thì không còn "đọng vốn" nên không cần cảnh báo bán chậm).
+     */
+    @Query("""
+            select p from Product p join fetch p.category
+            where p.active = true and p.stockQty > 0
+            order by p.name
+            """)
+    List<Product> findActiveInStock();
 }
