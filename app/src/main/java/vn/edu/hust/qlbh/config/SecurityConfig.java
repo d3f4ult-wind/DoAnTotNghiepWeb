@@ -53,8 +53,13 @@ public class SecurityConfig {
         http
             // Bước 1: Phân quyền theo đường dẫn.
             .authorizeHttpRequests(auth -> auth
-                // Các đường dẫn KHÔNG cần đăng nhập: trang đăng nhập, CSS/JS, trang lỗi, lấy CSRF token.
-                .requestMatchers("/login.html", "/css/**", "/js/**", "/favicon.ico", "/error", "/api/csrf")
+                // Các đường dẫn KHÔNG cần đăng nhập: trang đăng nhập, CSS/JS/ảnh, trang lỗi, lấy CSRF token.
+                // "/assets/**", "/img/**": thư mục mà các công cụ build frontend (Vite, Vue CLI…) hay sinh ra (D19)
+                //   -> màn hình đăng nhập của frontend tải được CSS/JS trước khi đăng nhập.
+                // Nếu frontend là SPA có màn hình đăng nhập RIÊNG nằm trong index.html thì thêm "/" và "/index.html"
+                //   vào danh sách này (dữ liệu vẫn an toàn vì mọi /api/** khác vẫn bắt buộc đăng nhập).
+                .requestMatchers("/login.html", "/css/**", "/js/**", "/assets/**", "/img/**",
+                                 "/favicon.ico", "/error", "/api/csrf")
                     .permitAll()
                 // Mọi đường dẫn khác: bắt buộc đã đăng nhập.
                 .anyRequest().authenticated())

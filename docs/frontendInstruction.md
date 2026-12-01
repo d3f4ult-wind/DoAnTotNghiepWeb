@@ -52,6 +52,7 @@ $env:DB_PASSWORD="mat-khau-root-mysql"
   ```
 - **Khi bàn giao / triển khai:** `npm run build` → chép thư mục kết quả (`dist/`) vào `app/src/main/resources/static/` (hoặc cấu hình `build.outDir` trỏ thẳng vào đó). Spring Boot phục vụ luôn → **1 ứng dụng, 1 lần deploy** (D02, D04).
 - **Không** deploy frontend ở domain riêng: khi đó cần mở CORS + đổi cookie sang `SameSite=None; Secure` ở backend. Nếu thật sự cần → báo backend trước.
+- Trước khi đăng nhập, backend chỉ cho tải: `/login.html`, `/css/**`, `/js/**`, `/assets/**`, `/img/**`, `/favicon.ico`, `/api/csrf`. Để file build (CSS/JS/ảnh) trong các thư mục này. Nếu SPA có màn hình đăng nhập **nằm trong `index.html`** → báo backend mở thêm `/` và `/index.html`.
 - Ứng dụng 1 trang (SPA) có router phía client (`/ban-hang`, `/kho`…): báo backend để thêm cấu hình trả `index.html` cho các đường dẫn đó (hiện backend chỉ phục vụ file tĩnh có thật). Dùng hash router (`/#/kho`) thì không cần.
 
 **(2) Gửi CSRF token** với mọi yêu cầu `POST / PUT / PATCH / DELETE`:

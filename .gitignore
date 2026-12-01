@@ -45,3 +45,9 @@ backups/
 /.nb-gradle/
 # VS Code
 .vscode/
+
+### Công cụ riêng của IDE / Copilot trên máy dev (không thuộc dự án) ###
+.github/modernize/
+
+### File tạm ###
+huongdanchaytest.md

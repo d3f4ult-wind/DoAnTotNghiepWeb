@@ -128,9 +128,12 @@ Ngoài ra có **DTO** (`...Dtos.java`, viết bằng `record`): định nghĩa d
 | `db\demo\V900__demo_data.sql`, `V901__demo_orders.sql` | Dữ liệu giả lập (sản phẩm; đơn bán 60 ngày), **chỉ nạp ở chế độ demo**, không bao giờ vào CSDL thật của cửa hàng |
 | `static\` | **FRONTEND** – bản khởi đầu HTML + Bootstrap + JS thuần; người làm frontend được thay bằng framework tuỳ chọn, build ra file tĩnh đặt vào đây (D19). Bắt buộc responsive |
 | `static\login.html` | Trang đăng nhập ✅ |
-| `static\products.html` | Danh sách sản phẩm, tìm kiếm, hiển thị còn / sắp hết / hết hàng ✅ (trang mẫu để làm các trang khác) |
-| `static\index.html` | Màn hình **bán hàng** (trang chủ) – ⬜ chưa làm |
-| `static\inventory.html`, `orders.html`, `reports.html` | Kho, lịch sử đơn, báo cáo – ⬜ chưa làm (bên trong ghi sẵn API cần gọi) |
+| `static\products.html` + `js\products.js` | Sản phẩm, nhóm hàng, nhà phân phối (thêm / sửa / ẩn), tìm kiếm, còn / sắp hết / hết ✅ |
+| `static\index.html` + `js\sale.js` | Màn hình **bán hàng** (trang chủ): giỏ hàng nháp → xác nhận + thanh toán / huỷ, xử lý thiếu hàng ✅ |
+| `static\inventory.html` + `js\inventory.js` | Kho: hàng sắp hết, nhập hàng, kiểm kê, sổ kho ✅ |
+| `static\orders.html` + `js\orders.js` | Lịch sử đơn, lọc đơn còn nợ, thu nợ, huỷ đơn ✅ |
+| `static\reports.html` + `js\reports.js` | Báo cáo doanh thu ngày / tuần / tháng (PIN chủ, biểu đồ Chart.js) ✅ |
+| `static\js\ui.js` | Tiện ích giao diện dùng chung: thông báo, hộp xác nhận, định dạng tiền / ngày, chống XSS (`esc`) |
 | `static\js\api.js` | Hàm gọi backend dùng chung: tự gửi CSRF token, tự chuyển về đăng nhập, tự hỏi PIN chủ |
 | `static\js\layout.js` | Thanh menu dùng chung cho mọi trang |
 | `static\css\app.css` | Giao diện chữ to, nút lớn cho người lớn tuổi |

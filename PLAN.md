@@ -33,8 +33,8 @@
 - [x] Backend bán hàng cho demo: xác nhận đơn + thanh toán, huỷ, thu nợ, lọc đơn còn nợ (`unpaidOnly`)
 - [x] Dữ liệu demo: ~145 đơn bán 60 ngày (V901), đã chạy thử trên MariaDB – tồn khớp sổ kho
 - [x] Toàn bộ backend comment chi tiết theo phong cách B + C (AGENTS.md quy tắc 9)
-- [ ] (Người làm frontend) Màn hình bán hàng: giỏ hàng (đơn nháp) → Xác nhận (thanh toán) / Huỷ (D18) – theo docs/frontendInstruction.md
-- [ ] (Người làm frontend) Màn hình nhập hàng, lịch sử đơn (cơ bản)
+- [x] (Người làm frontend) Màn hình bán hàng: giỏ hàng (đơn nháp) → Xác nhận (thanh toán) / Huỷ (D18) – theo docs/frontendInstruction.md
+- [x] (Người làm frontend) Màn hình nhập hàng, lịch sử đơn (cơ bản)
 - [ ] Dùng tạm tài khoản chung (D01) – ghi rõ khi demo là bước trung gian
 
 ## Ngay sau demo — Tài khoản & phân quyền (D15)
@@ -77,3 +77,4 @@
 - 2026-11-29 (tối, tiếp) — Phân công: SV + AI làm backend/CSDL, người khác làm frontend theo docs/frontendInstruction.md (mới). Viết docs/design/FixUseCase.md hướng dẫn sửa Use Case. Tiếp theo: chốt phong cách comment rồi code backend cho demo.
 - 2026-11-29 (khuya) — Chốt phong cách comment B + C (ưu tiên B, không thẻ HTML). Viết lại toàn bộ 55 file Java theo phong cách mới; sửa ranh giới module (D13); thêm bộ lọc đơn còn nợ; thêm V901 đơn mẫu 60 ngày (đã chạy thử SQL trên MariaDB: 145 đơn, tồn = tổng sổ kho, doanh thu ~72tr/tháng hợp hộ < 1 tỷ). Java mới kiểm tra cú pháp, CHƯA compile – cần SV chạy `.\mvnw.cmd test` và `spring-boot:run` demo.
 - 2026-11-29 (23h) — SV chạy thử: `mvnw test` 7/7 đạt; app demo khởi động OK; kiểm tra sơ các API ở huongdanchaytest.md mục 5 – chạy được (chưa kiểm kỹ logic). Ghi chú: máy dev dùng JDK 25 (JAVA_HOME = C:\Program Files\Java\jdk-25.0.5.1); console PowerShell cần `[Console]::OutputEncoding = [Text.Encoding]::UTF8` để log hiện đúng tiếng Việt. Tiếp theo: git + GitHub, giao frontendInstruction cho người làm frontend.
+- 2026-11-30 (0h) — Có frontend demo đủ 5 màn hình (bán hàng, sản phẩm, kho, đơn hàng, báo cáo) – HTML + Bootstrap + JS thuần, responsive (bảng → thẻ trên điện thoại, thanh xác nhận cố định ở đáy). AI rà soát: gọi đúng API, có chống XSS, thu nợ gửi đúng TỔNG đã trả. Tiếp theo: SV tự bấm thử trên PC + điện thoại, commit + nhánh backup.
