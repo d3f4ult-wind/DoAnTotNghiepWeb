@@ -9,7 +9,7 @@
         2. Bán chạy (/api/reports/best-sellers)
         3. Bán chậm (/api/reports/slow-moving)
         4. Lợi nhuận gộp (/api/reports/gross-profit)
-    - Xuất Excel tạm ẩn theo mục 5.4 (API trả 501).
+    - Tab Doanh thu có nút "Tải sổ doanh thu (Excel)" theo mẫu S1a-HKD (F16, thêm 03/12/2026) – dùng đúng khoảng ngày đang chọn.
 -->
 <html lang="vi">
 <head>
@@ -91,6 +91,13 @@
               <button type="submit" class="btn btn-primary w-100 fw-bold">Xem doanh thu</button>
             </div>
           </form>
+          <!-- F16: tải sổ doanh thu mẫu S1a-HKD (Thông tư 152/2025/TT-BTC) cho đúng khoảng ngày ở trên -->
+          <div class="d-flex flex-wrap align-items-center gap-2 mt-3 pt-3 border-top">
+            <button type="button" class="btn btn-outline-success fw-bold" id="rev-export-btn">
+              <i class="bi bi-file-earmark-excel"></i> Tải sổ doanh thu (Excel)
+            </button>
+            <span class="small text-muted">Mẫu S1a-HKD – mỗi ngày một dòng, dùng để đối chiếu với cơ quan thuế.</span>
+          </div>
         </div>
       </div>
 

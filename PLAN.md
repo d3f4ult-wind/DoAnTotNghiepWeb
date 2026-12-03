@@ -44,22 +44,23 @@
 - [x] API quản lý tài khoản cho ADMIN (`/api/admin/users`) + tự đổi mật khẩu / PIN
 - [x] Dữ liệu demo V902: 5 tài khoản (admin, bo, me, con, nhanvien)
 - [ ] **SV chạy kiểm tra**: `DROP DATABASE qlbh_demo` → `mvnw test` → chạy demo, thử đổi người, thử nhân viên bị chặn báo cáo
-- [x] (Frontend) Cập nhật theo `frontendInstruction.md` mục 7: thanh "Đang bán" + đổi người, ẩn chức năng theo vai trò, trang `admin.html`, bỏ ô chọn người bán / hỏi PIN chủ
-- [ ] Sau khi frontend xong: xoá API tương thích (`sellerId` trong đơn, `ownerUnlocked`, `/api/owner/*`)
+- [x] (Frontend) Cập nhật theo `frontendInstruction.md` mục 7 – xong 01/12 (commit "Done Frontend")
+- [x] Xoá API tương thích cũ (`sellerId` trong đơn, `ownerUnlocked`, `/api/owner/*`, `Api.withOwnerPin`) – 03/12
 - [x] OrderService / InventoryService / ReportService không gọi thẳng repository module khác (D13)
 - [ ] Cập nhật Use Case (bản vẽ của SV `docs/design/usecase.drawio`) + ERD theo D15–D18
 
 ## Tuần 4 (7–13/12) — Cloud & demo lần 1
-- [ ] Thuê VPS, Docker Compose, domain + HTTPS (Caddy)
-- [ ] Backup mysqldump hằng đêm + bản sao về PC quán; thử khôi phục
-- [x] Báo cáo doanh thu ngày/tuần/tháng, hàng sắp hết – API ✅; giao diện ✅
+- [ ] ⏸ Thuê VPS, Docker Compose, domain + HTTPS (Caddy) – **tạm hoãn đến khi gặp khách** (03/12)
+- [ ] ⏸ Backup mysqldump hằng đêm + bản sao về PC quán; thử khôi phục – tạm hoãn cùng mục trên
+- [x] Báo cáo doanh thu ngày/tuần/tháng, hàng sắp hết – API + giao diện ✅
 - [ ] Tinh chỉnh giao diện điện thoại
 - [ ] **CN 13/12: demo tại quán lần 1**, ghi góp ý
 
 ## Tuần 5 (14–20/12) — Giai đoạn 2
-- [x] Bán chạy, bán chậm (30 ngày), lợi nhuận gộp – **API xong 01/12** (đã đối chiếu SQL trên dữ liệu demo: lãi gộp ~20%); giao diện ✅
-- [ ] Xuất Excel theo mẫu S1a-HKD
-- [ ] Kiểm kê điều chỉnh, tra đơn theo sản phẩm
+- [x] Bán chạy, bán chậm (30 ngày), lợi nhuận gộp – **API xong 01/12** (đã đối chiếu SQL trên dữ liệu demo: lãi gộp ~20%); giao diện ✅ (01/12)
+- [x] Xuất Excel sổ doanh thu mẫu S1a-HKD (F16, D20) – 03/12, đối chiếu mẫu chính thức Công báo
+- [x] Kiểm kê điều chỉnh (F17); tra đơn theo sản phẩm (F18, D21) – 03/12
+- [ ] ⏸ F19 nhập sản phẩm từ Excel – tạm hoãn (SV quyết định 03/12)
 - [ ] Sửa theo góp ý lần 1
 - [ ] Báo cáo Ch.4 Triển khai
 
@@ -84,3 +85,4 @@
 - 2026-11-30 (0h) — Có frontend demo đủ 5 màn hình (bán hàng, sản phẩm, kho, đơn hàng, báo cáo) – HTML + Bootstrap + JS thuần, responsive (bảng → thẻ trên điện thoại, thanh xác nhận cố định ở đáy). AI rà soát: gọi đúng API, có chống XSS, thu nợ gửi đúng TỔNG đã trả. Tiếp theo: SV tự bấm thử trên PC + điện thoại, commit + nhánh backup.
 - 2026-12-01 — Lịch demo chưa có nên làm tiếp phần 4 + 5. **Phần 4 (báo cáo):** API bán chạy (theo số lượng / doanh thu), bán chậm (mặc định 30 ngày, cấu hình `app.report.slow-moving-days`), lợi nhuận gộp (theo ngày/tuần/tháng); 10 unit test. **Phần 5 (D15):** migration V2 (vai trò, PIN, khoá, `seller_id`), demo V902 (5 tài khoản), đổi người bằng PIN, API quản lý tài khoản ADMIN, phân quyền trong SecurityConfig; bỏ PIN chủ D01 (xoá OwnerPinService / OwnerPinInterceptor / WebConfig); thêm 9 unit test (UserSwitchServiceTest, AccountServiceTest). Giữ API tương thích để giao diện cũ chạy tiếp. Cập nhật frontendInstruction (mục 7 = việc frontend cần làm), decisions (D15 ghi chú cài đặt), requirements, README, AGENTS, database.md. Java mới kiểm tra cú pháp, **CHƯA compile** – cần SV: `DROP DATABASE qlbh_demo;` → `.\mvnw.cmd test` → chạy demo, đăng nhập `me/me123`, thử đổi người (PIN bo=1111, nhanvien=4444). Tiếp theo: xuất Excel S1a (F16) hoặc chuẩn bị triển khai cloud.
 - 2026-12-01 (tối) — Nâng cấp toàn bộ giao diện hướng 1 (HTML/CSS/JS thuần + Be Vietnam Pro + Bootstrap Icons + bảng màu POS hiện đại + bottom tab bar điện thoại) và hoàn thiện 7/7 đầu mục phân quyền D15 + 3 báo cáo mới theo `docs/frontendInstruction.md` (01/12): thanh "Đang bán" + modal Đổi người bằng PIN, tự đổi mật khẩu/PIN, trang `admin.html` cho ADMIN, bỏ `sellerId` ở màn Bán hàng, ẩn chức năng/giá nhập với STAFF, 4 tab Báo cáo (Doanh thu / Bán chạy / Bán chậm / Lợi nhuận gộp), cập nhật `login.html` với tài khoản demo mới. Đã kiểm tra cú pháp 9 file JS (`node --check`) và đối chiếu 223/223 ID DOM. Tiếp theo: SV chạy thử bản demo trên PC & 360px, sau đó có thể xoá các API tương thích cũ ở backend.
+- 2026-12-03 — Frontend làm xong D15 + 3 báo cáo (AI rà soát: gọi đúng API, ẩn theo vai trò, chống XSS OK). **Thứ tự còn lại do SV chốt:** (1) code → (2) biểu đồ → (3) báo cáo; **triển khai cloud + kiểm thử tại quán tạm hoãn** đến khi gặp được khách; F19 tạm hoãn. Hôm nay làm phần code còn lại: xoá API tương thích cũ; **F16** xuất sổ doanh thu Excel mẫu S1a-HKD (đối chiếu mẫu chính thức trên Công báo, mỗi ngày một dòng, thông tin hộ kinh doanh qua `APP_SHOP_*` – D20), nút "Tải sổ doanh thu (Excel)" ở tab Doanh thu; **F18** lọc đơn theo sản phẩm (`productId`, ô gợi ý ở trang Đơn hàng – D21); thêm 3 unit test (ExcelExportServiceTest). Java mới kiểm tra cú pháp, CHƯA compile – SV chạy `.\mvnw.cmd test` (kỳ vọng 25/25) rồi thử tải Excel + lọc theo sản phẩm. Tiếp theo: **sửa biểu đồ** (Use Case theo FixUseCase.md, ERD theo D15, Activity/Sequence).

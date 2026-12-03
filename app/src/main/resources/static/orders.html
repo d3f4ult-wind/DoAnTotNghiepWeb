@@ -5,6 +5,7 @@
   PHÂN QUYỀN D15:
     - OWNER + STAFF: lọc đơn, xem chi tiết, thu tiền nợ.
     - CHỈ OWNER: thấy nút "Huỷ đơn" (hỏi xác nhận 2 lần, ghi rõ hàng sẽ được trả lại kho).
+  F18 (03/12/2026): thêm ô "Sản phẩm" để tra các đơn có bán một sản phẩm (gửi productId cho GET /api/orders).
 -->
 <html lang="vi">
 <head>
@@ -48,13 +49,13 @@
           <label class="form-label small fw-bold mb-1" for="filter-to">Đến ngày</label>
           <input type="date" class="form-control" id="filter-to">
         </div>
-        <div class="col-12 col-sm-6 col-md-3">
+        <div class="col-12 col-sm-6 col-md-2">
           <label class="form-label small fw-bold mb-1" for="filter-seller">Người bán</label>
           <select class="form-select" id="filter-seller">
             <option value="">Tất cả người bán</option>
           </select>
         </div>
-        <div class="col-12 col-sm-6 col-md-3">
+        <div class="col-12 col-sm-6 col-md-2">
           <label class="form-label small fw-bold mb-1" for="filter-pay-status">Thanh toán</label>
           <select class="form-select" id="filter-pay-status">
             <option value="">Tất cả trạng thái</option>
@@ -62,6 +63,13 @@
             <option value="PARTIAL">Đặt cọc – còn nợ</option>
             <option value="UNPAID">Chưa trả (nợ)</option>
           </select>
+        </div>
+        <!-- F18: gõ vài chữ rồi chọn sản phẩm trong danh sách gợi ý (datalist). Để trống = mọi sản phẩm. -->
+        <div class="col-12 col-md-2">
+          <label class="form-label small fw-bold mb-1" for="filter-product">Sản phẩm</label>
+          <input type="search" class="form-control" id="filter-product" list="filter-product-options"
+                 placeholder="Mọi sản phẩm" autocomplete="off">
+          <datalist id="filter-product-options"></datalist>
         </div>
         <div class="col-12 col-md-2">
           <button type="submit" class="btn btn-primary w-100 fw-bold">

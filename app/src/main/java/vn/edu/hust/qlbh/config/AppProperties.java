@@ -21,7 +21,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  */
 // prefix = "app": chỉ đọc các khoá bắt đầu bằng "app." trong application.yml
 @ConfigurationProperties(prefix = "app")
-public record AppProperties(InitialUser initialUser, Pin pin, Report report, Security security) {
+public record AppProperties(InitialUser initialUser, Pin pin, Report report, Security security, Shop shop) {
 
     /**
      * app.initial-user.* – tài khoản ADMIN tạo ở lần chạy đầu tiên (auth/InitialDataRunner).
@@ -57,5 +57,18 @@ public record AppProperties(InitialUser initialUser, Pin pin, Report report, Sec
      *                      nếu lộ chuỗi này người khác có thể giả cookie đăng nhập.
      */
     public record Security(String rememberMeKey) {
+    }
+
+    /**
+     * app.shop.* – thông tin hộ kinh doanh in ở phần đầu sổ doanh thu mẫu S1a-HKD (F16, report/ExcelExportService).
+     * Đặt bằng biến môi trường khi triển khai (APP_SHOP_NAME, APP_SHOP_ADDRESS, APP_SHOP_TAX_CODE, APP_SHOP_LOCATION).
+     * Để trống thì trên sổ in dòng chấm "......" để chủ cửa hàng tự ghi tay (D20).
+     *
+     * @param name     tên hộ / cá nhân kinh doanh
+     * @param address  địa chỉ (theo đăng ký)
+     * @param taxCode  mã số thuế
+     * @param location địa điểm kinh doanh (thường trùng địa chỉ cửa hàng)
+     */
+    public record Shop(String name, String address, String taxCode, String location) {
     }
 }

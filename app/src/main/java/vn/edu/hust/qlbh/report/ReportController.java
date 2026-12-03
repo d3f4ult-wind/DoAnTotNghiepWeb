@@ -70,7 +70,8 @@ public class ReportController {
     }
 
     /**
-     * GET /api/reports/revenue/export?from=&to= – tải file Excel sổ doanh thu (giai đoạn 2, hiện trả 501).
+     * GET /api/reports/revenue/export?from=2026-11-01&to=2026-11-30 – tải file Excel "Sổ doanh thu bán hàng hóa,
+     * dịch vụ" mẫu S1a-HKD (F16), mỗi ngày một dòng. Chi tiết bố cục: report/ExcelExportService.
      *
      * Trả về ResponseEntity<byte[]> = nội dung file nhị phân, kèm 2 header:
      *   Content-Disposition: attachment; filename="..."  -> trình duyệt TẢI VỀ thay vì mở

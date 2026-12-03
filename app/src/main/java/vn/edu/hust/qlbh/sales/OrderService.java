@@ -187,27 +187,30 @@ public class OrderService {
     }
 
     /**
-     * LỊCH SỬ ĐƠN: lọc theo khoảng ngày (bao gồm cả 2 đầu), người bán, trạng thái thanh toán, đơn còn nợ.
+     * LỊCH SỬ ĐƠN: lọc theo khoảng ngày (bao gồm cả 2 đầu), người bán, trạng thái thanh toán, đơn còn nợ,
+     * và sản phẩm (F18 – "khách hỏi lần trước mua bình nóng lạnh ngày nào, giá bao nhiêu").
      *
-     * Ví dụ: search(1/11, 30/11, null, null, true) -> các đơn tháng 11 khách còn nợ.
-     *        search(null, null, null, null, false) -> các đơn HÔM NAY.
+     * Ví dụ: search(1/11, 30/11, null, null, true, null) -> các đơn tháng 11 khách còn nợ.
+     *        search(null, null, null, null, false, null) -> các đơn HÔM NAY.
+     *        search(1/9, 30/11, null, null, false, 4L)   -> các đơn từ 1/9 đến 30/11 có bán sản phẩm id 4.
      *
      * @param from          ngày bắt đầu, null = hôm nay
      * @param to            ngày kết thúc, null = bằng ngày bắt đầu
      * @param sellerId      null = mọi người bán
      * @param paymentStatus null = mọi trạng thái
      * @param unpaidOnly    true = chỉ đơn còn nợ
+     * @param productId     null = mọi đơn; có giá trị = chỉ đơn có bán sản phẩm này
      */
     @Transactional(readOnly = true)
     public List<OrderSummary> search(LocalDate from, LocalDate to, Long sellerId,
-                                     PaymentStatus paymentStatus, boolean unpaidOnly) {
+                                     PaymentStatus paymentStatus, boolean unpaidOnly, Long productId) {
         // Bước 1: Giá trị mặc định cho khoảng ngày.
         LocalDate start = from != null ? from : LocalDate.now();
         LocalDate end = to != null ? to : start;
         // Bước 2: Đổi ngày thành khoảng thời gian [0h ngày đầu, 0h ngày SAU ngày cuối) để lấy trọn ngày cuối.
         // atStartOfDay(): 0 giờ 00 của ngày đó; plusDays(1): cộng thêm 1 ngày.
         return orderRepository.search(start.atStartOfDay(), end.plusDays(1).atStartOfDay(),
-                        sellerId, paymentStatus, unpaidOnly)
+                        sellerId, paymentStatus, unpaidOnly, productId)
                 .stream().map(OrderSummary::from).toList();
     }
 

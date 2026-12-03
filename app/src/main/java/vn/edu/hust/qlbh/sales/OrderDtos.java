@@ -20,8 +20,9 @@ public final class OrderDtos {
     /**
      * XÁC NHẬN ĐƠN (D18): frontend gửi toàn bộ giỏ hàng + thông tin thanh toán trong một lần.
      *
-     * @param sellerId           KHÔNG CÒN DÙNG từ D15 – người bán = người đang đăng nhập. Vẫn nhận (và bỏ qua)
-     *                           để frontend cũ không bị lỗi; sẽ xoá khi frontend cập nhật.
+     * Không có "sellerId": người bán = người đang đăng nhập (D15), controller tự lấy. Nếu client lỡ gửi
+     * trường lạ, Spring Boot bỏ qua (mặc định không báo lỗi trường không khai báo).
+     *
      * @param paymentMethod      CASH / TRANSFER, bắt buộc
      * @param discountAmount     giảm giá trên tổng đơn, null = 0
      * @param paidAmount         tiền khách đã trả. null = trả đủ; nhỏ hơn tổng = đặt cọc / nợ; 0 = nợ toàn bộ
@@ -30,7 +31,6 @@ public final class OrderDtos {
      * @param items              các món, ít nhất 1
      */
     public record CreateOrderRequest(
-            @Deprecated Long sellerId,
             @Size(max = 100) String customerName,
             @Size(max = 20) String customerPhone,
             @NotNull PaymentMethod paymentMethod,

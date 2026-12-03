@@ -5,6 +5,8 @@
  *
  * CÔNG DỤNG (cập nhật D15 – mục 4.6, 4.7, 5.3 & mục 7 #3):
  * - Lọc đơn theo ngày, người bán (GET /api/sellers), trạng thái thanh toán, và nút nhanh "Đơn còn nợ" (unpaidOnly=true).
+ * - F18 (03/12/2026): lọc theo SẢN PHẨM – ô gợi ý lấy từ GET /api/products, gửi productId cho GET /api/orders.
+ *   Khi chọn sản phẩm mà khoảng ngày chỉ có 1 ngày, tự mở rộng "Từ ngày" về 3 tháng trước (tra lịch sử thường cần dài).
  * - Xem chi tiết đơn (GET /api/orders/{id}) & thu tiền nợ (PATCH /api/orders/{id}/payment gửi TỔNG đã trả).
  * - Nút "Huỷ đơn" CHỈ hiện với vai trò OWNER; hỏi xác nhận 2 lần ghi rõ hàng sẽ được trả lại kho.
  */
@@ -18,6 +20,10 @@
   const elTo = document.getElementById('filter-to');
   const elSeller = document.getElementById('filter-seller');
   const elPayStatus = document.getElementById('filter-pay-status');
+  const elProduct = document.getElementById('filter-product');
+  const elProductOptions = document.getElementById('filter-product-options');
+  // Bảng tra "chữ hiện trong ô" -> id sản phẩm (datalist chỉ trả về chữ, không trả về id).
+  const productIdByLabel = new Map();
   const elFilterForm = document.getElementById('orders-filter-form');
   const elUnpaidNotice = document.getElementById('unpaid-mode-notice');
   const elBtnQuickUnpaid = document.getElementById('btn-quick-unpaid');
@@ -46,9 +52,40 @@
     elPayStatus.disabled = unpaidOnlyMode;
   }
 
+  /** Nhãn của một sản phẩm trong ô gợi ý, ví dụ "SP004 – Co PPR D20". */
+  function productLabel(p) {
+    return (p.code ? p.code + ' – ' : '') + p.name;
+  }
+
+  /** F18: nạp danh sách sản phẩm vào ô gợi ý (datalist). Gọi 1 lần khi mở trang. */
+  async function loadProductOptions() {
+    const products = await Api.get('/api/products');
+    productIdByLabel.clear();
+    elProductOptions.innerHTML = products.map((p) => {
+      const label = productLabel(p);
+      productIdByLabel.set(label, p.id);
+      return `<option value="${Ui.esc(label)}"></option>`;
+    }).join('');
+  }
+
+  /**
+   * Đọc ô "Sản phẩm": trống -> null (mọi sản phẩm); khớp gợi ý -> id; gõ linh tinh -> undefined (báo lỗi).
+   */
+  function selectedProductId() {
+    const text = elProduct.value.trim();
+    if (!text) return null;
+    return productIdByLabel.get(text);
+  }
+
   async function loadOrders() {
     if (elFrom.value && elTo.value && elTo.value < elFrom.value) {
       Ui.toast('Ngày kết thúc không được nhỏ hơn ngày bắt đầu.', 'warning');
+      return;
+    }
+    const productId = selectedProductId();
+    if (productId === undefined) {
+      Ui.toast('Hãy chọn sản phẩm trong danh sách gợi ý (hoặc xoá trống ô Sản phẩm).', 'warning');
+      elProduct.focus();
       return;
     }
 
@@ -56,6 +93,7 @@
     if (elFrom.value) params.set('from', elFrom.value);
     if (elTo.value) params.set('to', elTo.value);
     if (elSeller.value) params.set('sellerId', elSeller.value);
+    if (productId) params.set('productId', productId);
     if (unpaidOnlyMode) params.set('unpaidOnly', 'true');
     else if (elPayStatus.value) params.set('paymentStatus', elPayStatus.value);
 
@@ -370,6 +408,17 @@
   // ==================== GẮN SỰ KIỆN ====================
   elFilterForm.addEventListener('submit', (e) => { e.preventDefault(); loadOrders(); });
 
+  // F18: chọn xong một sản phẩm trong gợi ý -> nếu đang xem 1 ngày thì mở rộng về 3 tháng rồi lọc luôn.
+  elProduct.addEventListener('change', () => {
+    const productId = selectedProductId();
+    if (productId === undefined) return;               // đang gõ dở, chưa chọn
+    if (productId && elFrom.value === elTo.value) {
+      elFrom.value = monthsAgoIso(3);
+      elTo.value = Ui.toIsoDate();
+    }
+    loadOrders();
+  });
+
   document.getElementById('btn-quick-today').addEventListener('click', () => {
     const today = Ui.toIsoDate();
     unpaidOnlyMode = false;
@@ -415,6 +464,7 @@
 
     try {
       await Ui.initSellerFilterSelect(elSeller);
+      await loadProductOptions();
       await loadOrders();
     } catch (err) {
       Ui.toast(Ui.errorMessage(err), 'danger');

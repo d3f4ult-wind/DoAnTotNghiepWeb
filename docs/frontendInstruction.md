@@ -2,7 +2,7 @@
 
 > Tài liệu này mô tả **mọi thứ frontend cần biết** để gọi backend: cách đăng nhập, định dạng lỗi, từng API (gửi gì / nhận gì), luồng của từng màn hình.
 > Backend do sinh viên + AI làm; frontend **chỉ cần gọi API**, không cần đọc code Java.
-> Khi API thay đổi, file này được cập nhật trước. Ngày cập nhật: **01/12/2026** – **đã áp dụng phân quyền D15** (tài khoản theo vai trò, đổi người bằng PIN, API quản lý tài khoản) và **3 báo cáo mới** (bán chạy, bán chậm, lợi nhuận gộp). Việc frontend cần làm theo: **mục 7**.
+> Khi API thay đổi, file này được cập nhật trước. Ngày cập nhật: **03/12/2026** – **đã xoá các API tương thích cũ** (PIN chủ D01, `sellerId` khi tạo đơn, `ownerUnlocked`); thêm **xuất sổ doanh thu Excel mẫu S1a-HKD** (F16, mục 4.9) và **tra đơn theo sản phẩm** (F18, `productId` ở mục 4.7). Phân quyền D15 đã áp dụng từ 01/12 (mục 7).
 
 ---
 
@@ -158,7 +158,7 @@ try {
 | 409 | `INSUFFICIENT_STOCK` | Không đủ tồn kho khi xác nhận đơn | Xem mục 5.1 |
 | 409 | `DATA_CONFLICT` | Trùng dữ liệu (ví dụ tên nhóm hàng đã có, mã SP trùng) | Báo lỗi |
 | 429 | `PIN_BLOCKED` | Đổi người: sai PIN 5 lần liên tiếp → khoá đổi người 5 phút trên trình duyệt đó | Báo "thử lại sau ít phút" |
-| 501 | `NOT_IMPLEMENTED` | API chưa làm (hiện chỉ còn xuất Excel) | Ẩn chức năng / hiện "đang phát triển" |
+| 501 | `NOT_IMPLEMENTED` | API chưa làm (hiện không còn API nào trả mã này) | Ẩn chức năng / hiện "đang phát triển" |
 
 ### 3.3. Bảng đổi mã sang tiếng Việt
 | Mã | Tiếng Việt |
@@ -197,10 +197,10 @@ try {
 
 `GET /api/me` →
 ```json
-{ "userId": 3, "username": "me", "displayName": "Mẹ", "role": "OWNER", "sellerId": 2, "ownerUnlocked": true }
+{ "userId": 3, "username": "me", "displayName": "Mẹ", "role": "OWNER", "sellerId": 2 }
 ```
 - `role` quyết định **hiện / ẩn** chức năng trên giao diện (mục 7).
-- `ownerUnlocked` chỉ để tương thích giao diện cũ (= `role == "OWNER"`), **sẽ xoá** – đừng dùng ở code mới.
+- (Trường `ownerUnlocked` cũ đã xoá ngày 03/12/2026.)
 - Sau khi đăng nhập, nếu `role == "ADMIN"` → chuyển sang màn hình quản lý tài khoản (ADMIN không dùng được các màn hình nghiệp vụ).
 
 ### 4.2. Đổi người bằng PIN trên máy dùng chung (D15) – mọi vai trò
@@ -215,7 +215,7 @@ Máy ở quán đăng nhập một lần; muốn đổi người thì **bấm t�
 - Sau khi đổi người thành công: **tải lại** thông tin hiển thị (tên ở góc màn hình, menu theo `role`).
 - Cookie "ghi nhớ đăng nhập" vẫn thuộc người đăng nhập bằng mật khẩu ban đầu: khi phiên hết hạn (12 giờ) máy tự về người đó.
 
-**API cũ (tương thích, sẽ xoá):** `POST /api/owner/unlock` (OWNER → trả như đã mở khoá; người khác → 403) và `POST /api/owner/lock` (không làm gì). Không dùng ở code mới; `Api.withOwnerPin` không còn cần thiết.
+**API cũ của "PIN chủ" (D01)** – `POST /api/owner/unlock`, `POST /api/owner/lock` và hàm `Api.withOwnerPin` – **đã xoá ngày 03/12/2026**.
 
 ### 4.3. Nhóm hàng
 | Method | URL | Body | Trả về |
@@ -282,7 +282,7 @@ Từ D15: người bán **tự sinh** khi ADMIN tạo tài khoản chủ / nhân
 | Method | URL | Mô tả |
 |---|---|---|
 | `POST` | `/api/orders` | **Xác nhận đơn**: lưu đơn + trừ kho (một lần, không có bước lưu nháp – mục 5.1) |
-| `GET` | `/api/orders?from=2026-11-01&to=2026-11-29&sellerId=1&paymentStatus=PARTIAL&unpaidOnly=true` | Lịch sử đơn. `from`/`to` mặc định là hôm nay; các tham số khác không bắt buộc. `unpaidOnly=true` = chỉ **đơn còn nợ** (đặt cọc hoặc chưa trả, chưa huỷ). Mới nhất ở trên |
+| `GET` | `/api/orders?from=2026-11-01&to=2026-11-29&sellerId=1&paymentStatus=PARTIAL&unpaidOnly=true&productId=4` | Lịch sử đơn. `from`/`to` mặc định là hôm nay; các tham số khác không bắt buộc. `unpaidOnly=true` = chỉ **đơn còn nợ** (đặt cọc hoặc chưa trả, chưa huỷ). `productId` = chỉ **đơn có bán sản phẩm đó** (F18 – tra đơn theo sản phẩm, nên kèm khoảng ngày dài). Mới nhất ở trên |
 | `GET` | `/api/orders/{id}` | Chi tiết đơn (kèm danh sách món) |
 | `PATCH` | `/api/orders/{id}/payment` | Thu nợ / thu tiền còn lại |
 | `POST` | `/api/orders/{id}/cancel` | Huỷ đơn đã hoàn thành → **hoàn lại kho**. **Chỉ OWNER** |
@@ -290,7 +290,6 @@ Từ D15: người bán **tự sinh** khi ADMIN tạo tài khoản chủ / nhân
 Body `POST /api/orders` (**người bán = người đang đăng nhập**, D15):
 ```json
 {
-  "sellerId": 2,                 // KHÔNG CÒN DÙNG – backend bỏ qua (giữ tạm để giao diện cũ không lỗi). Code mới: không gửi
   "customerName": "Anh Tuấn",    // không bắt buộc
   "customerPhone": "0912345678", // không bắt buộc
   "paymentMethod": "CASH",       // bắt buộc: CASH | TRANSFER
@@ -365,7 +364,7 @@ Trả về một dòng sổ kho: `{ "id", "type": "ADJUSTMENT", "quantityChange"
 | `GET` | `/api/reports/best-sellers?from=&to=&limit=10&rankBy=QUANTITY` | ✅ Hàng bán chạy. `limit` 1–100 (mặc định 10); `rankBy` `QUANTITY` (mặc định) / `REVENUE` |
 | `GET` | `/api/reports/slow-moving?days=30` | ✅ Hàng bán chậm. `days` không bắt buộc (mặc định 30) |
 | `GET` | `/api/reports/gross-profit?from=&to=&groupBy=MONTH` | ✅ Lợi nhuận gộp (SV đề xuất – D06). `groupBy` như doanh thu |
-| `GET` | `/api/reports/revenue/export?from=&to=` | ⬜ chưa làm (`501`) – tải file Excel (dùng `location.href = url`, không dùng `Api.get`) |
+| `GET` | `/api/reports/revenue/export?from=2026-11-01&to=2026-11-30` | ✅ Tải **sổ doanh thu Excel mẫu S1a-HKD** (F16). Dùng `Api.download(url, tenFile)` – không dùng `Api.get` (vì kết quả là file), cũng không dùng `location.href` (lỗi sẽ hiện thành trang JSON) |
 
 `revenue` trả về (chỉ tính đơn hoàn thành, ngày nào không bán thì **không có dòng**):
 ```json
@@ -412,6 +411,8 @@ Gợi ý: có nút chuyển **"Theo số lượng / Theo doanh thu"** – vì đ
 }
 ```
 `marginPercent` = tỷ suất lợi nhuận gộp (%), 1 chữ số thập phân.
+
+`revenue/export` trả về **file `.xlsx`** (header `Content-Disposition: attachment; filename="so-doanh-thu_2026-11-01_2026-11-30.xlsx"`), bố cục theo mẫu S1a-HKD (Thông tư 152/2025/TT-BTC): phần đầu (tên hộ kinh doanh, địa chỉ, mã số thuế – lấy từ cấu hình `app.shop.*`, trống thì in dòng chấm), "Kỳ kê khai" (ví dụ `Tháng 11/2026`), bảng **Ngày tháng / Diễn giải / Số tiền** – mỗi ngày có bán một dòng – dòng **Tổng cộng**, chỗ ký. Số liệu trùng với báo cáo doanh thu theo ngày. Lỗi trả JSON như các API khác (ví dụ `400 INVALID_RANGE`).
 
 ### 4.10. Quản lý tài khoản – **chỉ ADMIN** (D15)
 | Method | URL | Body | Trả về |
@@ -461,7 +462,7 @@ Chi tiết cần làm:
 - **Tab Kiểm kê:** chọn sản phẩm → hiện tồn hệ thống → nhập số đếm thực tế → `POST /api/inventory/adjustments`. Nút "Xem sổ kho" → `GET /api/inventory/movements`.
 
 ### 5.3. Đơn hàng – `orders.html`
-- Bộ lọc: từ ngày – đến ngày (mặc định hôm nay), người bán, trạng thái thanh toán. Nút nhanh **"Đơn còn nợ"** → `unpaidOnly=true` (nên kèm khoảng ngày rộng, ví dụ 3 tháng gần nhất).
+- Bộ lọc: từ ngày – đến ngày (mặc định hôm nay), người bán, trạng thái thanh toán, **sản phẩm** (F18 – ô gợi ý từ `GET /api/products`, gửi `productId`; chọn sản phẩm khi đang xem 1 ngày thì tự mở rộng về 3 tháng). Nút nhanh **"Đơn còn nợ"** → `unpaidOnly=true` (nên kèm khoảng ngày rộng, ví dụ 3 tháng gần nhất).
 - Bấm một đơn → hộp chi tiết (`GET /api/orders/{id}`):
   - Nếu còn nợ: nút **"Thu tiền"** → nhập số tiền trả thêm → `PATCH .../payment` với **tổng** đã trả (mục 4.7).
   - Nút **"Huỷ đơn"** (hỏi xác nhận 2 lần, ghi rõ "hàng sẽ được trả lại kho") → `POST .../cancel`. Sau D15 chỉ CHỦ thấy nút này.
@@ -473,7 +474,7 @@ Chi tiết cần làm:
 - Tab **Bán chạy**: bảng hạng – tên – SL bán – doanh thu, nút chuyển *Theo số lượng / Theo doanh thu* (`rankBy`).
 - Tab **Bán chậm**: chọn số ngày (mặc định 30) → bảng tên – tồn – vốn đọng – "đã bao lâu chưa bán" (`null` = "Chưa bán lần nào") + tổng vốn đọng.
 - Tab **Lợi nhuận**: giống doanh thu, thêm cột giá vốn, lãi gộp, tỷ suất %. Ghi chú nhỏ "Lãi gộp = doanh thu − giá nhập, chưa trừ chi phí khác".
-- Xuất Excel: tạm ẩn (API trả `501`).
+- Tab Doanh thu có nút **"Tải sổ doanh thu (Excel)"** (F16) – dùng đúng khoảng ngày đang chọn, gọi `Api.download`.
 
 ### 5.5. Sản phẩm – `products.html` (đã có danh sách)
 - Còn thiếu: nút **+ Thêm** / bấm dòng để **Sửa** (modal Bootstrap, các trường ở mục 4.5), nút **Ngừng kinh doanh**; trang con / tab quản lý **Nhóm hàng** và **Nhà phân phối**.
@@ -518,7 +519,7 @@ Cả 3 người đều đi giao hàng và dùng **điện thoại** để xem t�
 
 ## 7. ✅ Đã áp dụng phân quyền D15 (01/12/2026) – việc frontend cần làm
 
-Backend đã chạy theo 3 vai trò **ADMIN / CHỦ (OWNER) / NHÂN VIÊN (STAFF)** + **đổi người bằng PIN** (`docs/decisions.md` – D15). Giao diện hiện tại **vẫn chạy** nhờ các API tương thích, nhưng cần cập nhật:
+Backend đã chạy theo 3 vai trò **ADMIN / CHỦ (OWNER) / NHÂN VIÊN (STAFF)** + **đổi người bằng PIN** (`docs/decisions.md` – D15). **Frontend đã làm xong cả 7 việc dưới đây (commit "Done Frontend", 01/12/2026)** – bảng giữ lại để tra cứu:
 
 | # | Việc | Ghi chú |
 |---|---|---|
@@ -530,4 +531,4 @@ Backend đã chạy theo 3 vai trò **ADMIN / CHỦ (OWNER) / NHÂN VIÊN (STAFF
 | 6 | Màn hình **Đổi mật khẩu / Đổi PIN** của chính mình (`/api/me/password`, `/api/me/pin`) | Có thể đặt trong menu tài khoản |
 | 7 | Cập nhật trang đăng nhập / hướng dẫn: tài khoản demo mới (mục 1) | `demo / demo123` không còn |
 
-**Sẽ xoá khỏi backend khi frontend làm xong mục 1–5:** trường `sellerId` trong `POST /api/orders`, `ownerUnlocked` trong `/api/me`, `POST /api/owner/unlock`, `POST /api/owner/lock`.
+**Đã xoá khỏi backend ngày 03/12/2026** (frontend không còn dùng): trường `sellerId` trong `POST /api/orders` (nếu lỡ gửi thì bị bỏ qua), `ownerUnlocked` trong `/api/me`, `POST /api/owner/unlock`, `POST /api/owner/lock`; và hàm `Api.withOwnerPin` trong `api.js`.

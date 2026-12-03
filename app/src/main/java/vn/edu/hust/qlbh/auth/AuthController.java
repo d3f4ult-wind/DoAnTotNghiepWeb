@@ -14,7 +14,6 @@ import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.*;
 import vn.edu.hust.qlbh.auth.AuthDtos.*;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
@@ -34,7 +33,7 @@ import java.util.Map;
  *   POST /api/me/pin           tự đổi PIN
  *   GET  /api/session/users    danh sách người có thể đổi sang trên máy chung
  *   POST /api/session/switch   đổi người bằng PIN
- *   POST /api/owner/unlock, /api/owner/lock  – CHỈ ĐỂ TƯƠNG THÍCH frontend cũ (D01), sẽ xoá
+ * (API cũ /api/owner/unlock|lock của "PIN chủ" D01 đã xoá ngày 03/12/2026.)
  */
 // @RestController: controller trả về DỮ LIỆU (JSON), không trả về trang HTML.
 @RestController
@@ -68,7 +67,7 @@ public class AuthController {
     /**
      * Người đang dùng ứng dụng (sau đăng nhập hoặc sau khi đổi người).
      *
-     * Ví dụ: {"userId":3,"username":"me","displayName":"Mẹ","role":"OWNER","sellerId":2,"ownerUnlocked":true}
+     * Ví dụ: {"userId":3,"username":"me","displayName":"Mẹ","role":"OWNER","sellerId":2}
      *
      * @param me người đang đăng nhập – @AuthenticationPrincipal: Spring Security tự lấy từ phiên và truyền vào
      */
@@ -135,28 +134,5 @@ public class AuthController {
         securityContextRepository.saveContext(context, request, response);
 
         return MeResponse.from(target);
-    }
-
-    // ===================== TƯƠNG THÍCH FRONTEND CŨ (D01) – sẽ xoá =====================
-    // Frontend hiện tại (reports.js) còn gọi 2 API này. Từ D15, báo cáo dựa vào VAI TRÒ (chỉ OWNER),
-    // không còn "PIN chủ mở khoá". Giữ tạm để giao diện không lỗi; xoá khi frontend cập nhật.
-
-    /** @deprecated D15: báo cáo theo vai trò. Trả về như "đã mở khoá" nếu là OWNER, ngược lại 403. */
-    @Deprecated
-    @PostMapping("/owner/unlock")
-    public Map<String, Instant> legacyUnlock(@AuthenticationPrincipal AppUserPrincipal me) {
-        if (me.role() != Role.OWNER) {
-            throw new vn.edu.hust.qlbh.common.ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
-                    "Chỉ chủ cửa hàng được xem báo cáo");
-        }
-        return Map.of("unlockedUntil", Instant.now().plusSeconds(12 * 3600));
-    }
-
-    /** @deprecated D15: không còn khoá báo cáo bằng PIN. Không làm gì, trả 204. */
-    @Deprecated
-    @PostMapping("/owner/lock")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void legacyLock() {
-        // cố ý để trống
     }
 }

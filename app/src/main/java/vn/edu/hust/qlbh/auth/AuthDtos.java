@@ -24,16 +24,14 @@ public final class AuthDtos {
 
     /**
      * Người đang đăng nhập – trả về từ GET /api/me.
-     * Ví dụ: {"userId":3,"username":"me","displayName":"Mẹ","role":"OWNER","sellerId":2,"ownerUnlocked":true}
+     * Ví dụ: {"userId":3,"username":"me","displayName":"Mẹ","role":"OWNER","sellerId":2}
      *
-     * @param ownerUnlocked GIỮ ĐỂ TƯƠNG THÍCH với frontend cũ (cơ chế PIN chủ D01): = true khi vai trò là OWNER.
-     *                      Frontend mới nên dùng "role". Sẽ xoá khi frontend cập nhật xong.
+     * @param role     frontend dựa vào đây để hiện / ẩn chức năng (ADMIN / OWNER / STAFF)
+     * @param sellerId người bán gắn với tài khoản (null với ADMIN)
      */
-    public record MeResponse(Long userId, String username, String displayName, Role role, Long sellerId,
-                             boolean ownerUnlocked) {
+    public record MeResponse(Long userId, String username, String displayName, Role role, Long sellerId) {
         static MeResponse from(AppUserPrincipal p) {
-            return new MeResponse(p.userId(), p.username(), p.displayName(), p.role(), p.sellerId(),
-                    p.role() == Role.OWNER);
+            return new MeResponse(p.userId(), p.username(), p.displayName(), p.role(), p.sellerId());
         }
     }
 

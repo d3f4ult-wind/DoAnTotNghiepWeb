@@ -62,6 +62,29 @@
     }
   }
 
+  /**
+   * F16: tải sổ doanh thu mẫu S1a-HKD (Excel) cho khoảng ngày đang chọn ở tab Doanh thu.
+   * Dùng Api.download (không dùng location.href) để nếu lỗi thì hiện thông báo thay vì trang JSON.
+   */
+  async function exportRevenueExcel() {
+    if (!elRevFrom.value || !elRevTo.value || elRevTo.value < elRevFrom.value) {
+      Ui.toast('Chọn khoảng ngày hợp lệ trước khi tải sổ.', 'warning');
+      return;
+    }
+    const btn = document.getElementById('rev-export-btn');
+    btn.disabled = true;                                  // chống bấm 2 lần khi đang tải
+    try {
+      const params = new URLSearchParams({ from: elRevFrom.value, to: elRevTo.value });
+      await Api.download('/api/reports/revenue/export?' + params,
+        `so-doanh-thu_${elRevFrom.value}_${elRevTo.value}.xlsx`);
+      Ui.toast('Đã tải sổ doanh thu.', 'success');
+    } catch (e) {
+      Ui.toast(e.message, 'danger');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
   async function loadRevenue() {
     if (elRevTo.value < elRevFrom.value) {
       Ui.toast('Ngày kết thúc không được trước ngày bắt đầu.', 'warning');
@@ -401,6 +424,7 @@
     revPresetBtns.forEach((b) => b.classList.toggle('active', b.dataset.revPreset === 'custom'));
   }));
   document.getElementById('rev-form').addEventListener('submit', (e) => { e.preventDefault(); loadRevenue(); });
+  document.getElementById('rev-export-btn').addEventListener('click', exportRevenueExcel);
 
   // Tab 2: Bán chạy
   bestPresetBtns.forEach((b) => b.addEventListener('click', () => {

@@ -24,7 +24,7 @@ class UserSwitchServiceTest {
     private final AppUserRepository repo = mock(AppUserRepository.class);
     private final PasswordEncoder encoder = PasswordEncoderFactories.createDelegatingPasswordEncoder();
     // Cấu hình: sai 3 lần thì khoá 5 phút (số nhỏ cho test ngắn).
-    private final AppProperties props = new AppProperties(null, new AppProperties.Pin(3, 5), null, null);
+    private final AppProperties props = new AppProperties(null, new AppProperties.Pin(3, 5), null, null, null);
     private final UserSwitchService service = new UserSwitchService(repo, encoder, props);
 
     /** Tạo nhanh một tài khoản giả. */

@@ -32,10 +32,10 @@ Ký hiệu nguồn: **KH** = khách hàng xác nhận · **PGNV** = đã cam k�
 | F13 | Hàng bán chạy (theo số lượng hoặc doanh thu) | KH | 2 ✅ backend 01/12 |
 | F14 | Hàng bán chậm (mặc định: không bán trong 30 ngày) | KH (tiêu chí 30 ngày: SV đề xuất, SV đã đồng ý) | 2 ✅ backend 01/12 |
 | F15 | Lợi nhuận gộp | PGNV / SV — giới thiệu với KH, bỏ nếu KH không cần | 2 ✅ backend 01/12 |
-| F16 | Xuất bảng doanh thu theo kỳ ra Excel (tạm theo mẫu S1a-HKD, TT 152/2025) | KH (Excel) + ? (mẫu cụ thể) | 2 |
-| F17 | Kiểm kê, điều chỉnh tồn | PGNV | 2 |
-| F18 | Tra đơn theo sản phẩm | PGNV | 2 |
-| F19 | Nhập danh sách sản phẩm từ file Excel (nhập liệu ban đầu) | SV (ý từ Use Case tham khảo) | 2 |
+| F16 | Xuất bảng doanh thu theo kỳ ra Excel (tạm theo mẫu S1a-HKD, TT 152/2025) | KH (Excel) + SV (chọn mẫu S1a-HKD, ghi theo ngày – D20) | 2 ✅ 03/12 |
+| F17 | Kiểm kê, điều chỉnh tồn | PGNV | 2 ✅ |
+| F18 | Tra đơn theo sản phẩm (lọc lịch sử đơn theo sản phẩm – D21) | PGNV | 2 ✅ 03/12 |
+| F19 | Nhập danh sách sản phẩm từ file Excel (nhập liệu ban đầu) | SV (ý từ Use Case tham khảo) | 2 ⏸ tạm hoãn (03/12) |
 
 ## 3. Yêu cầu phi chức năng
 | ID | Yêu cầu | Nguồn |

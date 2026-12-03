@@ -39,11 +39,12 @@ public class OrderController {
     }
 
     /**
-     * GET /api/orders?from=2026-11-01&to=2026-11-30&sellerId=1&paymentStatus=PARTIAL&unpaidOnly=true
+     * GET /api/orders?from=2026-11-01&to=2026-11-30&sellerId=1&paymentStatus=PARTIAL&unpaidOnly=true&productId=4
      * – lịch sử đơn. Mọi tham số đều không bắt buộc; mặc định là các đơn hôm nay.
      *
      * @param from @DateTimeFormat(iso = DATE): đọc ngày dạng "YYYY-MM-DD" từ URL
      * @param unpaidOnly defaultValue = "false": không gửi thì = false
+     * @param productId  chỉ lấy đơn có bán sản phẩm này (F18 – tra đơn theo sản phẩm)
      */
     @GetMapping
     public List<OrderSummary> search(
@@ -51,8 +52,9 @@ public class OrderController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) Long sellerId,
             @RequestParam(required = false) PaymentStatus paymentStatus,
-            @RequestParam(defaultValue = "false") boolean unpaidOnly) {
-        return orderService.search(from, to, sellerId, paymentStatus, unpaidOnly);
+            @RequestParam(defaultValue = "false") boolean unpaidOnly,
+            @RequestParam(required = false) Long productId) {
+        return orderService.search(from, to, sellerId, paymentStatus, unpaidOnly, productId);
     }
 
     /** GET /api/orders/{id} – chi tiết đơn. */

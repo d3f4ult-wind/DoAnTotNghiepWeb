@@ -23,6 +23,7 @@ Mỗi quyết định: bối cảnh → quyết định → lý do. Dùng làm t
 ## D05 — Mẫu Excel kê khai: tạm dùng S1a-HKD
 - **Bối cảnh:** KH làm theo mẫu hộ kinh doanh < 1 tỷ/năm nhưng chưa đưa mẫu.
 - **Quyết định:** dùng mẫu S1a-HKD (Thông tư 152/2025/TT-BTC), thiết kế để dễ đổi bố cục khi có mẫu thực tế.
+- **Đã làm (03/12/2026):** xem D20.
 
 ## D06 — Lợi nhuận gộp là tính năng mở rộng
 - Có sẵn giá nhập nên tính đơn giản; giới thiệu với KH, bỏ nếu không cần.
@@ -120,7 +121,7 @@ Mỗi quyết định: bối cảnh → quyết định → lý do. Dùng làm t
   - Cookie "ghi nhớ đăng nhập" thuộc người đăng nhập bằng mật khẩu: khi phiên hết hạn, máy quay về người đó (không phải người được đổi sang cuối cùng).
   - ADMIN đổi vai trò / khoá một người đang dùng → có hiệu lực ở **lần đăng nhập / đổi người kế tiếp** của người đó (phiên đang mở giữ thông tin cũ). Chấp nhận được với quy mô quán; ghi vào phần "hạn chế" của báo cáo.
   - Chỉ đổi vai trò OWNER ↔ STAFF; không tự khoá mình; không khoá ADMIN cuối cùng (tránh mất quyền quản trị).
-  - Tương thích tạm cho giao diện cũ: `sellerId` trong đơn bị bỏ qua; `/api/me.ownerUnlocked`; `/api/owner/unlock|lock`. Xoá khi frontend cập nhật xong.
+  - Tương thích tạm cho giao diện cũ (`sellerId` trong đơn, `/api/me.ownerUnlocked`, `/api/owner/unlock|lock`, `Api.withOwnerPin`) – **đã xoá ngày 03/12/2026** sau khi frontend cập nhật xong.
 
 ## D16 — Tạm gác “biến thể sản phẩm” — chốt 29/11/2026
 - **Bối cảnh:** Use Case tham khảo (từ đồng nghiệp, công ty product) có “quản lý biến thể” – ví dụ áo cùng mẫu khác màu.
@@ -156,6 +157,21 @@ Mỗi quyết định: bối cảnh → quyết định → lý do. Dùng làm t
 - **Ràng buộc giữ nguyên** (để không phải sửa backend): cùng địa chỉ với backend (dev dùng proxy), gửi CSRF token, đăng nhập bằng form + cookie phiên, **build ra file tĩnh chép vào `app/src/main/resources/static`** → vẫn 1 ứng dụng, 1 lần deploy.
 - **Responsive bắt buộc** (N03): dùng trọn luồng chính ở màn hình 360 px; tiêu chí chi tiết: `docs/frontendInstruction.md` mục 6A.
 - **Câu trả lời phản biện:** “Em phát triển thêm giao diện bằng <framework>; nhờ tách REST API, giao diện thay được mà không ảnh hưởng nghiệp vụ.”
+
+## D20 — Cách xuất sổ doanh thu Excel mẫu S1a-HKD (F16) — chốt 03/12/2026
+- **Bối cảnh:** KH cần xuất Excel (phỏng vấn câu 23), chưa đưa mẫu cụ thể → dùng S1a-HKD (D05). Đã đối chiếu bố cục với **mẫu chính thức đăng Công báo số 51 ngày 23/01/2026** (Thông tư 152/2025/TT-BTC, hiệu lực 01/01/2026, thay TT 88/2021): phần đầu (hộ kinh doanh, địa chỉ, mã số thuế, số hiệu mẫu), tên sổ, địa điểm kinh doanh, kỳ kê khai, đơn vị tính, bảng 3 cột **Ngày tháng (A) / Diễn giải (B) / Số tiền (1)**, dòng **Tổng cộng**, ngày lập + chữ ký người đại diện.
+- **Quyết định:**
+  - **Mỗi ngày một dòng** (hướng dẫn của mẫu cho phép ghi "theo từng nghiệp vụ hoặc theo định kỳ"): diễn giải "Bán hàng hóa ngày dd/MM/yyyy (N đơn)", số tiền = tổng các đơn **hoàn thành** trong ngày (đơn huỷ không tính; đơn còn nợ vẫn tính vì là doanh thu bán hàng). Ngày không bán thì không có dòng.
+  - Số liệu lấy từ **cùng hàm** báo cáo doanh thu theo ngày (`ReportService.revenue`) → sổ Excel luôn khớp số trên màn hình.
+  - Thông tin hộ kinh doanh đặt bằng **cấu hình** (`app.shop.*`, biến môi trường `APP_SHOP_*`) thay vì màn hình nhập: thông tin này gần như không đổi, đỡ phải làm thêm giao diện. Trống → in dòng chấm để ghi tay.
+  - File chỉ là **bản in / bản đối chiếu**; ô ngày là kiểu ngày, ô tiền là số (#,##0) nên mở bằng Excel vẫn lọc, cộng được.
+  - API: `GET /api/reports/revenue/export?from=&to=` – chỉ CHỦ (như mọi báo cáo). Code: `report/ExcelExportService` (Apache POI).
+- **Nguồn:** KH (cần Excel) + SV (chọn mẫu, cách ghi theo ngày) → **xác nhận lại với quán** khi dùng thử; đổi sang mẫu khác chỉ cần sửa `ExcelExportService`.
+
+## D21 — Tra đơn theo sản phẩm (F18) — chốt 03/12/2026
+- **Bối cảnh:** PGNV có "tra đơn theo sản phẩm"; tình huống thật: khách hỏi "lần trước mua bình nóng lạnh ngày nào, giá bao nhiêu", hoặc cần xem một mã hàng bán cho ai.
+- **Quyết định:** không làm màn hình riêng; thêm tham số `productId` vào API lịch sử đơn `GET /api/orders` (lọc đơn **có ít nhất một dòng** là sản phẩm đó, dùng `exists` để mỗi đơn chỉ hiện 1 lần) và ô **Sản phẩm** (gợi ý) ở trang Đơn hàng.
+- **Lý do:** dùng lại bộ lọc ngày / người bán / còn nợ sẵn có, ít code, người dùng không phải học thêm màn hình.
 
 ## Ghi chú: giải thích tên đề tài "vật liệu xây dựng"
 > Cửa hàng kinh doanh nhóm vật liệu và thiết bị hoàn thiện công trình: gạch ốp lát, thiết bị vệ sinh, vật tư điện nước, cùng thiết bị gia dụng đi kèm khi khách làm nhà — thực tế thường gọi chung là cửa hàng vật liệu xây dựng – điện nước. Hệ thống quản lý theo nhóm hàng tùy chỉnh, không gắn cứng loại hàng, nên áp dụng cho toàn bộ mặt hàng của cửa hàng.

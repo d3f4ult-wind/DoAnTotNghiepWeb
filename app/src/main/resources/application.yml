@@ -37,3 +37,8 @@ app:
     slow-moving-days: 30
   security:
     remember-me-key: ${APP_REMEMBER_ME_KEY:doi-chuoi-nay-khi-trien-khai}
+  shop:                       # Thông tin in ở đầu sổ doanh thu mẫu S1a-HKD (F16). Trống -> in dòng chấm để ghi tay.
+    name: ${APP_SHOP_NAME:}
+    address: ${APP_SHOP_ADDRESS:}
+    tax-code: ${APP_SHOP_TAX_CODE:}
+    location: ${APP_SHOP_LOCATION:}

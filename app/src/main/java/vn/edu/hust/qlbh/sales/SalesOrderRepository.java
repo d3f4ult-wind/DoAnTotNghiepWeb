@@ -16,9 +16,11 @@ import java.util.Optional;
 public interface SalesOrderRepository extends JpaRepository<SalesOrder, Long> {
 
     /**
-     * Tìm đơn trong khoảng thời gian, có thể lọc theo người bán / trạng thái thanh toán / chỉ đơn còn nợ.
+     * Tìm đơn trong khoảng thời gian, có thể lọc theo người bán / trạng thái thanh toán / chỉ đơn còn nợ
+     * / đơn CÓ BÁN một sản phẩm (F18 – tra đơn theo sản phẩm).
      *
-     * Ví dụ: search(1/11 0h, 30/11 0h, null, null, true) -> mọi đơn tháng 11 còn nợ (chưa trả đủ, chưa huỷ).
+     * Ví dụ: search(1/11 0h, 30/11 0h, null, null, true, null) -> mọi đơn tháng 11 còn nợ (chưa trả đủ, chưa huỷ).
+     *        search(1/11 0h, 1/12 0h, null, null, false, 4L) -> mọi đơn tháng 11 có bán sản phẩm id 4.
      *
      * Giải thích:
      *   - "join fetch o.seller": đọc luôn người bán trong cùng câu SQL.
@@ -26,12 +28,16 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, Long> {
      *     để lấy trọn cả ngày cuối (kể cả 23:59:59).
      *   - Tham số null -> bỏ qua điều kiện đó.
      *   - Enum trong JPQL viết đủ tên package: vn.edu.hust.qlbh.sales.PaymentStatus.PAID.
+     *   - "exists (select 1 from SalesOrderItem i where ...)": câu truy vấn con – đúng khi đơn o có ÍT NHẤT
+     *     một dòng hàng là sản phẩm cần tìm. Dùng exists (không join) để một đơn có 2 dòng cùng sản phẩm
+     *     vẫn chỉ hiện 1 lần.
      *
      * @param from          từ thời điểm (bao gồm)
      * @param to            đến thời điểm (không bao gồm)
      * @param sellerId      null = mọi người bán
      * @param paymentStatus null = mọi trạng thái
      * @param unpaidOnly    true = chỉ đơn còn nợ (PARTIAL hoặc UNPAID) và chưa huỷ
+     * @param productId     null = mọi đơn; có giá trị = chỉ đơn có bán sản phẩm này (F18)
      * @return mới nhất lên đầu
      */
     @Query("""
@@ -42,13 +48,17 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, Long> {
               and (:unpaidOnly = false
                    or (o.paymentStatus <> vn.edu.hust.qlbh.sales.PaymentStatus.PAID
                        and o.status = vn.edu.hust.qlbh.sales.OrderStatus.COMPLETED))
+              and (:productId is null
+                   or exists (select 1 from SalesOrderItem i
+                              where i.order = o and i.product.id = :productId))
             order by o.orderDate desc
             """)
     List<SalesOrder> search(@Param("from") LocalDateTime from,
                             @Param("to") LocalDateTime to,
                             @Param("sellerId") Long sellerId,
                             @Param("paymentStatus") PaymentStatus paymentStatus,
-                            @Param("unpaidOnly") boolean unpaidOnly);
+                            @Param("unpaidOnly") boolean unpaidOnly,
+                            @Param("productId") Long productId);
 
     /**
      * Đọc một đơn KÈM người bán và danh sách món trong một lần.

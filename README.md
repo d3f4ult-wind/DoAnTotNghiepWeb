@@ -105,7 +105,7 @@ Ngoài ra có **DTO** (`...Dtos.java`, viết bằng `record`): định nghĩa d
 | `seller\` | **Người bán** – tên ghi trên đơn; mỗi tài khoản CHỦ / NHÂN VIÊN nối với 1 người bán (`app_user.seller_id`) | `Seller`, `SellerService` (tạo / đổi tên khi ADMIN quản lý tài khoản), `SellerController` (`/api/sellers`) |
 | `sales\` | **Bán hàng** – phần quan trọng nhất | `SalesOrder` (đơn), `SalesOrderItem` (dòng hàng), `PaymentMethod` / `PaymentStatus` (tiền mặt–chuyển khoản / trả đủ–đặt cọc–nợ), `OrderService` (**lưu đơn + trừ kho trong 1 transaction**), `OrderController` (`/api/orders`) |
 | `inventory\` | **Kho**: nhập hàng, kiểm kê, hàng sắp hết, sổ kho | `StockLedger` (**nơi duy nhất được đổi tồn kho**), `StockMovement` (sổ kho), `StockReceipt` (phiếu nhập), `InventoryService`, `InventoryController` (`/api/inventory/...`) |
-| `report\` | **Báo cáo** (chỉ CHỦ) | `ReportService` (doanh thu ngày/tuần/tháng, bán chạy, bán chậm, lợi nhuận gộp), `ExcelExportService` (xuất Excel mẫu S1a – chưa làm), `ReportController` (`/api/reports/...`) |
+| `report\` | **Báo cáo** (chỉ CHỦ) | `ReportService` (doanh thu ngày/tuần/tháng, bán chạy, bán chậm, lợi nhuận gộp), `ExcelExportService` (xuất sổ doanh thu Excel mẫu S1a-HKD – D20), `ReportController` (`/api/reports/...`) |
 | `config\` | Cấu hình | `SecurityConfig` (đăng nhập, ghi nhớ 30 ngày, CSRF, **bảng phân quyền theo vai trò**), `AppProperties` (đọc khối `app:` trong application.yml) |
 | `common\` | Dùng chung | `ApiException` (lỗi nghiệp vụ có mã), `GlobalExceptionHandler` (đổi lỗi thành JSON cho frontend), `Money` (làm tròn tiền VND) |
 
@@ -123,7 +123,7 @@ Ngoài ra có **DTO** (`...Dtos.java`, viết bằng `record`): định nghĩa d
 
 | Đường dẫn | Dùng để làm gì |
 |---|---|
-| `application.yml` | Cấu hình chính: kết nối MySQL, thời gian giữ phiên, tài khoản ADMIN lần đầu (lấy từ biến môi trường), số lần sai PIN, số ngày "bán chậm" |
+| `application.yml` | Cấu hình chính: kết nối MySQL, thời gian giữ phiên, tài khoản ADMIN lần đầu (lấy từ biến môi trường), số lần sai PIN, số ngày "bán chậm", thông tin hộ kinh doanh in trên sổ Excel (`app.shop.*` – biến `APP_SHOP_*`) |
 | `application-demo.yml` | Cấu hình chế độ **demo**: dùng CSDL riêng `qlbh_demo` + nạp dữ liệu giả lập |
 | `db\migration\V1__init_schema.sql` | Tạo toàn bộ bảng CSDL. **Flyway** tự chạy khi khởi động. Muốn đổi bảng → thêm file `V2__...sql`, không sửa V1 |
 | `db\migration\V2__roles_and_pin.sql` | Thêm vai trò, PIN, tên hiển thị, khoá tài khoản, nối người bán vào bảng `app_user` (D15) |
@@ -133,10 +133,10 @@ Ngoài ra có **DTO** (`...Dtos.java`, viết bằng `record`): định nghĩa d
 | `static\products.html` + `js\products.js` | Sản phẩm, nhóm hàng, nhà phân phối (thêm / sửa / ẩn), tìm kiếm, còn / sắp hết / hết ✅ |
 | `static\index.html` + `js\sale.js` | Màn hình **bán hàng** (trang chủ): giỏ hàng nháp → xác nhận + thanh toán / huỷ, xử lý thiếu hàng ✅ |
 | `static\inventory.html` + `js\inventory.js` | Kho: hàng sắp hết, nhập hàng, kiểm kê, sổ kho ✅ |
-| `static\orders.html` + `js\orders.js` | Lịch sử đơn, lọc đơn còn nợ, thu nợ, huỷ đơn ✅ |
-| `static\reports.html` + `js\reports.js` | Báo cáo doanh thu ngày / tuần / tháng (biểu đồ Chart.js) ✅ – cần cập nhật theo D15: bỏ hỏi PIN, thêm bán chạy / bán chậm / lợi nhuận |
+| `static\orders.html` + `js\orders.js` | Lịch sử đơn, lọc đơn còn nợ, **lọc theo sản phẩm (F18)**, thu nợ, huỷ đơn ✅ |
+| `static\reports.html` + `js\reports.js` | Báo cáo (chỉ CHỦ): doanh thu (biểu đồ Chart.js) + **tải sổ doanh thu Excel S1a-HKD (F16)**, bán chạy, bán chậm, lợi nhuận gộp ✅ |
 | `static\js\ui.js` | Tiện ích giao diện dùng chung: thông báo, hộp xác nhận, định dạng tiền / ngày, chống XSS (`esc`) |
-| `static\js\api.js` | Hàm gọi backend dùng chung: tự gửi CSRF token, tự chuyển về đăng nhập (`withOwnerPin` là phần cũ, sẽ bỏ) |
+| `static\js\api.js` | Hàm gọi backend dùng chung: tự gửi CSRF token, tự chuyển về đăng nhập, `Api.download` để tải file (sổ doanh thu Excel) |
 | `static\js\layout.js` | Thanh menu dùng chung cho mọi trang |
 | `static\css\app.css` | Giao diện chữ to, nút lớn cho người lớn tuổi |
 
@@ -185,10 +185,9 @@ Mở http://localhost:8080 → đăng nhập bằng tài khoản demo (D15):
 | Quản lý tài khoản | `GET/POST /api/admin/users`, `PUT /api/admin/users/{id}`, `POST /api/admin/users/{id}/reset-password`, `.../reset-pin` | **Chỉ ADMIN** |
 | Danh mục | `GET/POST/PUT/DELETE /api/categories`, `/api/suppliers`, `/api/products?q=&categoryId=` | DELETE = ẩn, không xoá thật. Thêm / sửa / ẩn: **chỉ CHỦ** |
 | Người bán | `GET/POST/PUT /api/sellers` | Thêm / sửa: chỉ CHỦ. Thường tự sinh khi ADMIN tạo tài khoản |
-| Bán hàng | `POST /api/orders`, `GET /api/orders?from=&to=&sellerId=&paymentStatus=&unpaidOnly=`, `GET /api/orders/{id}`, `PATCH /api/orders/{id}/payment`, `POST /api/orders/{id}/cancel` | Người bán = người đang dùng. Huỷ đơn: **chỉ CHỦ** |
+| Bán hàng | `POST /api/orders`, `GET /api/orders?from=&to=&sellerId=&paymentStatus=&unpaidOnly=&productId=`, `GET /api/orders/{id}`, `PATCH /api/orders/{id}/payment`, `POST /api/orders/{id}/cancel` | Người bán = người đang dùng. Huỷ đơn: **chỉ CHỦ** |
 | Kho | `POST /api/inventory/receipts`, `GET /api/inventory/receipts`, `POST /api/inventory/adjustments`, `GET /api/inventory/low-stock`, `GET /api/inventory/movements?productId=` | Kiểm kê: **chỉ CHỦ** |
-| (cũ) PIN chủ | `POST /api/owner/unlock`, `POST /api/owner/lock` | Chỉ giữ tương thích giao diện cũ, sẽ xoá |
-| Báo cáo | `GET /api/reports/revenue`, `/best-sellers`, `/slow-moving`, `/gross-profit` | **Chỉ CHỦ**. `revenue/export` (Excel) chưa làm |
+| Báo cáo | `GET /api/reports/revenue`, `/best-sellers`, `/slow-moving`, `/gross-profit`, `/revenue/export` (file Excel sổ doanh thu S1a-HKD) | **Chỉ CHỦ** |
 
 ---
 

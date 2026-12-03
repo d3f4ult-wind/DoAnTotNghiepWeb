@@ -90,7 +90,6 @@ public class SecurityConfig {
 
                 // 1d. Chỉ CHỦ CỬA HÀNG.
                 .requestMatchers("/api/reports/**").hasRole(OWNER)                             // báo cáo doanh thu, lợi nhuận…
-                .requestMatchers("/api/owner/**").hasRole(OWNER)                               // API tương thích cũ (D01)
                 .requestMatchers(HttpMethod.POST, "/api/orders/*/cancel").hasRole(OWNER)       // huỷ đơn đã hoàn thành
                 .requestMatchers(HttpMethod.POST, "/api/inventory/adjustments").hasRole(OWNER) // kiểm kê
                 // Thêm / sửa / ẩn danh mục (POST, PUT, DELETE); xem (GET) thì nhân viên vẫn được.

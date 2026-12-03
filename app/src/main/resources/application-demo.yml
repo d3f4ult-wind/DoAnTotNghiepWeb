@@ -9,3 +9,12 @@ spring:
     url: ${DB_URL_DEMO:jdbc:mysql://localhost:3306/qlbh_demo?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Ho_Chi_Minh}
   flyway:
     locations: classpath:db/migration,classpath:db/demo
+
+# Thông tin hộ kinh doanh GIẢ LẬP để sổ doanh thu S1a-HKD (F16) có phần đầu khi demo.
+# Khi chạy thật: không dùng khối này, đặt biến môi trường APP_SHOP_* (xem application.yml).
+app:
+  shop:
+    name: "Cửa hàng Điện nước – Gia dụng (DỮ LIỆU DEMO)"
+    address: "Số 1 đường Demo, xã Demo, tỉnh Demo"
+    tax-code: "0000000000"
+    location: "Số 1 đường Demo, xã Demo, tỉnh Demo"
