@@ -337,14 +337,15 @@
     if (!currentOrder) return;
     const inputExtra = document.getElementById('collect-extra-amount');
     const inputNote = document.getElementById('collect-note');
-    const extra = Ui.parseMoney(inputExtra.value, 0);
-    const remaining = Number(currentOrder.remainingAmount || 0);
-
-    if (extra <= 0) {
-      Ui.toast('Vui lòng nhập số tiền trả thêm lớn hơn 0.', 'warning');
+    // Kiểm tra chặt (D22): gõ chữ / số lẻ -> báo lỗi dưới ô thay vì âm thầm bỏ ký tự.
+    const check = Ui.checkMoney(inputExtra.value, 'Số tiền trả thêm', { positive: true });
+    Ui.setFieldError(inputExtra, check.error);
+    if (check.error) {
       inputExtra.focus();
       return;
     }
+    const extra = check.value;
+    const remaining = Number(currentOrder.remainingAmount || 0);
     if (extra > remaining) {
       Ui.toast(`Số tiền trả thêm không được vượt quá số còn nợ (${Api.money(remaining)}).`, 'danger');
       inputExtra.focus();
@@ -364,7 +365,8 @@
       await loadOrders();
     } catch (err) {
       Ui.toast(Ui.errorMessage(err), 'danger');
-      if (err.code === 'ORDER_CANCELLED') {
+      // Đơn vừa bị huỷ / vừa được máy khác thu tiền -> tải lại để thấy số mới nhất.
+      if (['ORDER_CANCELLED', 'INVALID_PAYMENT', 'CONCURRENT_UPDATE'].includes(err.code)) {
         await openOrderDetail(currentOrder.id);
         await loadOrders();
       }
@@ -388,7 +390,12 @@
 
     const ok2 = await Ui.confirmModal({
       title: `Xác nhận lần cuối huỷ đơn ${currentOrder.code} (Bước 2/2)`,
-      message: 'Thao tác huỷ đơn KHÔNG THỂ hoàn tác.\nToàn bộ hàng trong đơn sẽ được trả lại kho và trừ khỏi doanh thu.\n\nBạn chắc chắn muốn huỷ đơn này?',
+      message: 'Thao tác huỷ đơn KHÔNG THỂ hoàn tác.\nToàn bộ hàng trong đơn sẽ được trả lại kho và trừ khỏi doanh thu.'
+        // Khách đã trả tiền: nhắc hoàn tiền (hệ thống không tự ghi khoản hoàn – chủ tự trả lại khách).
+        + (Number(currentOrder.paidAmount) > 0
+          ? `\n\n⚠ Khách đã trả ${Api.money(currentOrder.paidAmount)} cho đơn này – nhớ HOÀN LẠI TIỀN cho khách.`
+          : '')
+        + '\n\nBạn chắc chắn muốn huỷ đơn này?',
       confirmText: 'Xác nhận huỷ đơn',
       cancelText: 'Quay lại',
       confirmClass: 'btn-danger',
@@ -402,6 +409,11 @@
       await loadOrders();
     } catch (err) {
       Ui.toast(Ui.errorMessage(err), 'danger');
+      // Đơn đã bị huỷ ở máy khác trước đó -> tải lại cho đúng trạng thái.
+      if (err.code === 'ORDER_CANCELLED') {
+        await openOrderDetail(currentOrder.id);
+        await loadOrders();
+      }
     }
   }
 

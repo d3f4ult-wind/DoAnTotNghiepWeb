@@ -1,5 +1,8 @@
 package vn.edu.hust.qlbh.config;
 
+import vn.edu.hust.qlbh.auth.SessionUserRefreshFilter;
+import vn.edu.hust.qlbh.auth.AppUserRepository;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -60,6 +63,7 @@ public class SecurityConfig {
      * @param userDetailsService        nơi lấy tài khoản từ CSDL (auth/DbUserDetailsService)
      * @param props                     cấu hình app.* (lấy chuỗi bí mật cho "ghi nhớ đăng nhập")
      * @param securityContextRepository nơi lưu "ai đang đăng nhập" vào phiên (bean bên dưới)
+     * @param appUserRepository         đọc lại tài khoản ở mỗi yêu cầu (SessionUserRefreshFilter)
      * @return bộ lọc đã cấu hình xong
      * @throws Exception theo khai báo của Spring Security (không cần xử lý)
      */
@@ -68,7 +72,8 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
                                                    UserDetailsService userDetailsService,
                                                    AppProperties props,
-                                                   SecurityContextRepository securityContextRepository) throws Exception {
+                                                   SecurityContextRepository securityContextRepository,
+                                                   AppUserRepository appUserRepository) throws Exception {
         // Cú pháp "http.a(...).b(...)" gọi là "fluent API": gọi nối tiếp nhiều hàm cấu hình.
         // Bên trong mỗi hàm là một lambda "x -> x...." mô tả chi tiết phần đó.
         http
@@ -133,6 +138,11 @@ public class SecurityConfig {
                     request -> request.getRequestURI().startsWith("/api/"))
                 // 6b. Đã đăng nhập nhưng KHÔNG ĐỦ QUYỀN -> 403 + JSON {code: "FORBIDDEN"}.
                 .accessDeniedHandler(jsonAccessDeniedHandler()));
+
+        // Bước 7: Đọc lại tài khoản ở mỗi yêu cầu, NGAY TRƯỚC bước xét quyền (AuthorizationFilter):
+        //         tài khoản bị khoá -> đăng xuất ngay; đổi vai trò -> có hiệu lực ngay (D22).
+        http.addFilterBefore(new SessionUserRefreshFilter(appUserRepository, securityContextRepository),
+                AuthorizationFilter.class);
 
         // build(): "đóng gói" cấu hình thành bộ lọc thật.
         return http.build();

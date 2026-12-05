@@ -1,5 +1,7 @@
 package vn.edu.hust.qlbh.inventory;
 
+import vn.edu.hust.qlbh.common.Limits;
+
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 
@@ -30,7 +32,7 @@ public final class InventoryDtos {
             Long supplierId,
             @Size(max = 500) String note,
             Boolean updateCostPrice,
-            @NotEmpty @Valid List<Item> items) {
+            @NotEmpty @Size(max = 200) @Valid List<@NotNull Item> items) {
 
         /**
          * Một dòng của phiếu nhập.
@@ -40,8 +42,8 @@ public final class InventoryDtos {
          */
         public record Item(
                 @NotNull Long productId,
-                @NotNull @Positive BigDecimal quantity,
-                @NotNull @PositiveOrZero BigDecimal costPrice) {
+                @NotNull @Positive @Digits(integer = 7, fraction = 2) @DecimalMax(Limits.MAX_QTY) BigDecimal quantity,
+                @NotNull @PositiveOrZero @Digits(integer = 11, fraction = 0) @DecimalMax(Limits.MAX_MONEY) BigDecimal costPrice) {
         }
     }
 
@@ -64,7 +66,7 @@ public final class InventoryDtos {
      */
     public record AdjustStockRequest(
             @NotNull Long productId,
-            @NotNull @PositiveOrZero BigDecimal actualQty,
+            @NotNull @PositiveOrZero @Digits(integer = 7, fraction = 2) @DecimalMax(Limits.MAX_QTY) BigDecimal actualQty,
             @Size(max = 255) String note) {
     }
 

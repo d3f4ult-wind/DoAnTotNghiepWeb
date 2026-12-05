@@ -1,7 +1,12 @@
 package vn.edu.hust.qlbh.catalog;
 
+import vn.edu.hust.qlbh.common.Limits;
+
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
@@ -36,25 +41,26 @@ public final class CatalogDtos {
     }
 
     /** Nhóm hàng trả về. Ví dụ: {"id":8,"name":"Sơn"} */
-    public record CategoryResponse(Long id, String name) {
+    public record CategoryResponse(Long id, String name, boolean active) {
         /** Đổi entity -> DTO. */
         public static CategoryResponse from(Category c) {
-            return new CategoryResponse(c.getId(), c.getName());
+            return new CategoryResponse(c.getId(), c.getName(), c.isActive());
         }
     }
 
     /** Thêm / sửa nhà phân phối. Chỉ name bắt buộc. */
     public record SupplierRequest(
             @NotBlank @Size(max = 150) String name,
-            @Size(max = 20) String phone,
+            @Size(max = 20) @Pattern(regexp = Limits.PHONE_REGEX, message = Limits.PHONE_MESSAGE) String phone,
             @Size(max = 255) String address,
             @Size(max = 500) String note) {
     }
 
     /** Nhà phân phối trả về. */
-    public record SupplierResponse(Long id, String name, String phone, String address, String note) {
+    public record SupplierResponse(Long id, String name, String phone, String address, String note, boolean active) {
         public static SupplierResponse from(Supplier s) {
-            return new SupplierResponse(s.getId(), s.getName(), s.getPhone(), s.getAddress(), s.getNote());
+            return new SupplierResponse(s.getId(), s.getName(), s.getPhone(), s.getAddress(), s.getNote(),
+                    s.isActive());
         }
     }
 
@@ -73,10 +79,10 @@ public final class CatalogDtos {
             @NotNull Long categoryId,
             Long supplierId,
             @NotBlank @Size(max = 20) String unit,
-            @NotNull @PositiveOrZero BigDecimal salePrice,
-            @NotNull @PositiveOrZero BigDecimal costPrice,
-            @PositiveOrZero BigDecimal lowStockThreshold,
-            @PositiveOrZero BigDecimal initialStock) {
+            @NotNull @PositiveOrZero @Digits(integer = 11, fraction = 0) @DecimalMax(Limits.MAX_MONEY) BigDecimal salePrice,
+            @NotNull @PositiveOrZero @Digits(integer = 11, fraction = 0) @DecimalMax(Limits.MAX_MONEY) BigDecimal costPrice,
+            @PositiveOrZero @Digits(integer = 7, fraction = 2) @DecimalMax(Limits.MAX_QTY) BigDecimal lowStockThreshold,
+            @PositiveOrZero @Digits(integer = 7, fraction = 2) @DecimalMax(Limits.MAX_QTY) BigDecimal initialStock) {
     }
 
     /**
@@ -91,7 +97,10 @@ public final class CatalogDtos {
             Long categoryId, String categoryName,
             Long supplierId, String supplierName,
             String unit, BigDecimal salePrice, BigDecimal costPrice,
-            BigDecimal stockQty, BigDecimal lowStockThreshold, StockStatus stockStatus) {
+            BigDecimal stockQty, BigDecimal lowStockThreshold, StockStatus stockStatus,
+            // active: sản phẩm còn kinh doanh; categoryActive / supplierActive: nhóm / NPP còn dùng
+            // (supplierActive = null khi sản phẩm không gắn NPP). Giao diện dùng để hiện "(đã ẩn)".
+            boolean active, boolean categoryActive, Boolean supplierActive) {
 
         /**
          * Đổi entity -> DTO.
@@ -105,7 +114,9 @@ public final class CatalogDtos {
                     p.getSupplier() == null ? null : p.getSupplier().getId(),
                     p.getSupplier() == null ? null : p.getSupplier().getName(),
                     p.getUnit(), p.getSalePrice(), p.getCostPrice(),
-                    p.getStockQty(), p.getLowStockThreshold(), p.stockStatus());
+                    p.getStockQty(), p.getLowStockThreshold(), p.stockStatus(),
+                    p.isActive(), p.getCategory().isActive(),
+                    p.getSupplier() == null ? null : p.getSupplier().isActive());
         }
     }
 }

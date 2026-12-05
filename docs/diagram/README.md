@@ -1,10 +1,26 @@
-# Biểu đồ dạng Mermaid (ERD, Use Case, Sequence)
+# Biểu đồ: ERD, Use Case, Sequence
 
-> Mỗi file `.mmd` là **một biểu đồ** viết bằng ngôn ngữ Mermaid. Mở file, copy toàn bộ nội dung, dán vào draw.io là có hình.
+> - **Use Case: dùng file `usecase.drawio`** (draw.io gốc, 6 trang, hình chuẩn UML – người que, elip, khung hệ thống, package – cùng phong cách bản vẽ tay của SV). Mở thẳng bằng draw.io, **không cần dán Mermaid** (xem mục 1A).
+> - **ERD và Sequence:** mỗi file `.mmd` là **một biểu đồ** viết bằng Mermaid. Mở file, copy toàn bộ nội dung, dán vào draw.io là có hình (mục 1).
 > Nội dung bám theo code thật và các quyết định D09–D21 trong `docs/decisions.md`. Cập nhật: **03/12/2026**.
-> Cả 15 file đã kiểm tra cú pháp bằng thư viện Mermaid 11 (không có lỗi).
+> Cả 15 file `.mmd` đã kiểm tra cú pháp bằng thư viện Mermaid 11 (không có lỗi).
 
-## 1. Cách đưa vào draw.io (app.diagrams.net)
+## 1A. Mở Use Case (`usecase.drawio`)
+
+1. Vào https://app.diagrams.net → **Tệp (File) → Mở từ (Open from) → Thiết bị (Device)** → chọn `docs\diagram\usecase.drawio`
+   (hoặc kéo thả file vào cửa sổ draw.io; dùng draw.io bản cài máy thì bấm đúp file).
+2. 6 trang ở thanh dưới cùng: **Tổng quát, Tài khoản và đăng nhập, Sản phẩm và danh mục, Kho hàng, Bán hàng, Báo cáo**.
+3. Sửa trực tiếp như bản vẽ thường (kéo elip, sửa chữ). Xuất ảnh: **Tệp → Xuất dưới dạng → PNG** (chọn "Tất cả các trang" nếu cần).
+4. File được sinh bằng `scripts/gen_usecase_drawio.py` (mọi toạ độ, quan hệ nằm trong script). Đã sửa tay trong draw.io thì coi file `.drawio` là bản chính, **đừng chạy lại script** (sẽ ghi đè).
+
+Cách bố trí (để hình dễ đọc, không có đường cắt qua elip – đã kiểm tra tự động):
+- **Nhân viên** (và Người dùng, Quản trị viên) đứng **bên trái** khung hệ thống; **Chủ cửa hàng** đứng **bên phải**, nối với các use case **chỉ Chủ được làm**.
+- **Người dùng** là tác nhân trừu tượng (chung cho mọi tài khoản): Đăng nhập, Đăng xuất, Đổi mật khẩu / PIN. **Nhân viên** và **Quản trị viên** kế thừa Người dùng; **Chủ cửa hàng** kế thừa Nhân viên (mũi tên tam giác rỗng, đi vòng dưới khung).
+- Mỗi tác nhân chỉ nối vào **use case chính**; các bước con gắn bằng `<<include>>` (luôn làm) hoặc `<<extend>>` (có điều kiện). Ví dụ: Nhân viên → *Lập đơn nháp*; *Lập đơn nháp* `<<include>>` *Thêm sản phẩm vào đơn*; *Sửa số lượng*, *Nhập thông tin khách*, *Huỷ đơn nháp* `<<extend>>` *Lập đơn nháp*. Đây là điểm khác nhỏ so với `FixUseCase.md` (ở đó nối thẳng Nhân viên tới từng bước) – gọn hơn và vẫn đúng chuẩn UML.
+
+Các file `usecase/*.mmd` (Mermaid) là **bản phụ** vẽ sớm hơn – Mermaid không có hình người que / elip nên trông kém; dùng `usecase.drawio`.
+
+## 1. Cách đưa file Mermaid (ERD, Sequence) vào draw.io (app.diagrams.net)
 
 1. Mở file `.mmd` cần vẽ (bằng VS Code / Notepad) → `Ctrl + A` → `Ctrl + C`.
 2. Trong draw.io: menu **Sắp xếp (Arrange) → Chèn (Insert) → Nâng cao (Advanced) → Mermaid…**
@@ -23,7 +39,8 @@ Lưu ý:
 | File | Biểu đồ | Dùng cho |
 |---|---|---|
 | `erd.mmd` | **ERD** – 11 bảng (gồm cột vai trò, PIN, `seller_id` của D15) và quan hệ | Chương 3 – Thiết kế CSDL |
-| `usecase/00-tong-quat.mmd` | Use Case **tổng quát**: 3 tác nhân + 5 phân hệ | Chương 3 – Phân tích |
+| **`usecase.drawio`** | **Use Case – bản chính** (6 trang: tổng quát + 5 phân hệ), hình chuẩn UML | Chương 3 – Phân tích, đặc tả use case |
+| `usecase/00-tong-quat.mmd` | (bản phụ Mermaid) Use Case tổng quát | – |
 | `usecase/01-tai-khoan.mmd` | Tài khoản & đăng nhập (đăng nhập, đổi người bằng PIN, quản lý tài khoản) | Đặc tả use case |
 | `usecase/02-san-pham.mmd` | Sản phẩm, nhóm hàng, nhà phân phối | Đặc tả use case |
 | `usecase/03-kho.mmd` | Nhập hàng, tồn kho, cảnh báo, sổ kho, kiểm kê | Đặc tả use case |
@@ -51,7 +68,7 @@ Lưu ý:
 
 `stock_movement.ref_type + ref_id` trỏ tới **đơn bán hoặc phiếu nhập** tuỳ loại biến động (liên kết "đa hình"), nên không vẽ đường khoá ngoại.
 
-**Use Case** – Mermaid **không có** loại biểu đồ Use Case riêng, nên được vẽ bằng flowchart:
+**Use Case – bản phụ Mermaid** (`usecase/*.mmd`; bản chính `usecase.drawio` đã dùng đúng ký hiệu UML nên không cần chỉnh) – Mermaid **không có** loại biểu đồ Use Case riêng, nên được vẽ bằng flowchart:
 | Trong file | Nghĩa theo UML | Nên chỉnh lại trong draw.io (cho đúng chuẩn khi nộp) |
 |---|---|---|
 | Hình chữ nhật (Quản trị viên, Nhân viên, Chủ cửa hàng) | Tác nhân (actor) | Thay bằng hình **người que**: thanh hình bên trái → mục **UML** → *Actor* |

@@ -8,6 +8,9 @@
  * - Hiển thị thông báo nổi Bootstrap Toast thay cho alert() và hộp xác nhận Bootstrap Modal thay confirm().
  * - Xử lý định dạng ngày YYYY-MM-DD theo giờ Việt Nam, đọc tiền/số lượng, gắn lỗi VALIDATION_ERROR lên ô nhập.
  * - Quản lý thông tin người đang đăng nhập (GET /api/me) dùng chung cho mọi trang.
+ * - (05/12/2026 – rà soát lỗi D22) KIỂM TRA SỐ CHẶT: checkMoney / checkQty trả lỗi rõ ràng khi gõ chữ, số âm,
+ *   số lẻ sai chỗ, số quá lớn; ô có inputmode="numeric"/"decimal" tự chặn gõ chữ; lỗi JS không bắt được
+ *   (promise bị từ chối) được hiện thành thông báo thay vì im lặng.
  */
 const Ui = (() => {
   // --- Bảng đổi mã tiếng Anh -> tiếng Việt theo đúng mục 3.3 ---
@@ -112,7 +115,10 @@ const Ui = (() => {
     });
   }
 
-  /** Đọc số nguyên (tiền VND), bỏ qua dấu chấm / phẩy / chữ người dùng gõ. */
+  /**
+   * Đọc số nguyên (tiền VND) – bản "dễ dãi", CHỈ dùng để xem trước khi đang gõ (bỏ qua ký tự lạ).
+   * Khi LƯU phải dùng checkMoney() để báo lỗi nếu người dùng gõ chữ.
+   */
   function parseMoney(val, fallback = 0) {
     if (val === null || val === undefined) return fallback;
     const cleaned = String(val).replace(/[^\d]/g, '');
@@ -121,7 +127,7 @@ const Ui = (() => {
     return Number.isFinite(num) ? Math.round(num) : fallback;
   }
 
-  /** Đọc số lượng (hỗ trợ số lẻ như 45,5 m² hoặc 45.5 m²). */
+  /** Đọc số lượng (hỗ trợ số lẻ như 45,5 m² hoặc 45.5 m²) – bản dễ dãi; khi LƯU dùng checkQty(). */
   function parseQty(val, fallback = 0) {
     if (val === null || val === undefined) return fallback;
     const cleaned = String(val).trim().replace(',', '.');
@@ -129,6 +135,113 @@ const Ui = (() => {
     const num = Number(cleaned);
     return Number.isFinite(num) ? num : fallback;
   }
+
+  // ===== KIỂM TRA SỐ CHẶT (dùng khi bấm Lưu / Xác nhận) =====
+  // Giới hạn khớp backend (common/Limits.java): tiền <= 10 tỷ, số lượng <= 1 triệu, tối đa 2 chữ số lẻ.
+  const MAX_MONEY = 10_000_000_000;
+  const MAX_QTY = 1_000_000;
+
+  /**
+   * Kiểm tra một ô TIỀN. Chấp nhận "1500000", "1.500.000", "1,500,000", "1 500 000".
+   * Từ chối: chữ ("abc", "1tr5"), số lẻ ("1500,5"), số âm, quá lớn.
+   *
+   * Ví dụ: checkMoney('1.500.000', 'Giá bán')  -> { value: 1500000, error: null }
+   *        checkMoney('15k', 'Giá bán')        -> { value: null, error: 'Giá bán: chỉ được nhập chữ số…' }
+   *        checkMoney('', 'Giảm giá', { required: false }) -> { value: null, error: null }
+   *
+   * @param raw     chuỗi người dùng gõ
+   * @param label   tên ô để ghép vào câu báo lỗi
+   * @param options { required: bắt buộc nhập (mặc định true), positive: phải > 0 (mặc định false) }
+   */
+  function checkMoney(raw, label, options = {}) {
+    const { required = true, positive = false } = options;
+    const text = String(raw ?? '').trim();
+    if (text === '') {
+      return required ? { value: null, error: `${label}: vui lòng nhập số tiền.` } : { value: null, error: null };
+    }
+    if (text.startsWith('-')) return { value: null, error: `${label}: không được là số âm.` };
+    // Chỉ cho chữ số và dấu phân cách hàng nghìn (. , khoảng trắng) đặt ĐÚNG nhóm 3 chữ số.
+    if (!/^\d+$/.test(text) && !/^\d{1,3}([.,\s]\d{3})+$/.test(text)) {
+      return { value: null, error: `${label}: chỉ được nhập chữ số (ví dụ 1500000 hoặc 1.500.000), không có số lẻ.` };
+    }
+    const value = Number(text.replace(/[.,\s]/g, ''));
+    if (!Number.isSafeInteger(value)) return { value: null, error: `${label}: số quá lớn.` };
+    if (value > MAX_MONEY) return { value: null, error: `${label}: không được lớn hơn 10 tỷ đồng.` };
+    if (positive && value <= 0) return { value: null, error: `${label}: phải lớn hơn 0.` };
+    return { value, error: null };
+  }
+
+  /**
+   * Kiểm tra một ô SỐ LƯỢNG. Chấp nhận số nguyên hoặc tối đa 2 chữ số lẻ, dấu lẻ là "," hoặc "." (45,5 / 45.5).
+   *
+   * Ví dụ: checkQty('45,5', 'Số lượng')  -> { value: 45.5, error: null }
+   *        checkQty('ba', 'Số lượng')    -> { value: null, error: 'Số lượng: chỉ được nhập số…' }
+   *        checkQty('0', 'Số lượng')     -> { value: null, error: 'Số lượng: phải lớn hơn 0.' } (positive mặc định)
+   *
+   * @param options { required (mặc định true), positive: phải > 0 (mặc định true; false = cho phép 0) }
+   */
+  function checkQty(raw, label, options = {}) {
+    const { required = true, positive = true } = options;
+    const text = String(raw ?? '').trim();
+    if (text === '') {
+      return required ? { value: null, error: `${label}: vui lòng nhập số lượng.` } : { value: null, error: null };
+    }
+    if (text.startsWith('-')) return { value: null, error: `${label}: không được là số âm.` };
+    if (!/^\d+([.,]\d{1,2})?$/.test(text)) {
+      return { value: null, error: `${label}: chỉ được nhập số, tối đa 2 chữ số sau dấu phẩy (ví dụ 3 hoặc 45,5).` };
+    }
+    const value = Number(text.replace(',', '.'));
+    if (value > MAX_QTY) return { value: null, error: `${label}: không được lớn hơn 1.000.000.` };
+    if (positive && value <= 0) return { value: null, error: `${label}: phải lớn hơn 0.` };
+    return { value, error: null };
+  }
+
+  /**
+   * Tô đỏ MỘT ô nhập và hiện câu lỗi ngay dưới ô (dùng cùng checkMoney / checkQty).
+   * Truyền error = null để xoá lỗi của ô đó.
+   */
+  function setFieldError(inputEl, error) {
+    if (!inputEl) return;
+    const next = inputEl.nextElementSibling;
+    if (next && next.classList.contains('invalid-feedback') && next.dataset.dynamic === 'true') next.remove();
+    inputEl.classList.toggle('is-invalid', Boolean(error));
+    if (error) {
+      const fb = document.createElement('div');
+      fb.className = 'invalid-feedback';
+      fb.dataset.dynamic = 'true';
+      fb.textContent = error;
+      inputEl.insertAdjacentElement('afterend', fb);
+    }
+  }
+
+  // ===== CHẶN GÕ CHỮ VÀO Ô SỐ (áp dụng cho MỌI trang) =====
+  // Ô có inputmode="numeric" (tiền, PIN): chỉ giữ chữ số và dấu phân cách . , khoảng trắng.
+  // Ô có inputmode="decimal" (số lượng): chỉ giữ chữ số và . ,
+  // Dán (paste) "abc123" -> còn "123". Vẫn kiểm tra lại bằng checkMoney/checkQty khi lưu (phòng khi trình duyệt cũ).
+  document.addEventListener('input', (e) => {
+    const el = e.target;
+    if (!(el instanceof HTMLInputElement)) return;
+    const mode = el.getAttribute('inputmode');
+    let allowed = null;
+    if (mode === 'numeric') allowed = el.type === 'password' ? /[^\d]/g : /[^\d.,\s]/g;
+    else if (mode === 'decimal') allowed = /[^\d.,]/g;
+    else if (mode === 'tel') allowed = /[^\d+().\s-]/g;   // số điện thoại: khớp kiểm tra của backend
+    if (!allowed) return;
+    const cleaned = el.value.replace(allowed, '');
+    if (cleaned !== el.value) {
+      const pos = Math.max(0, (el.selectionStart ?? cleaned.length) - (el.value.length - cleaned.length));
+      el.value = cleaned;
+      try { el.setSelectionRange(pos, pos); } catch (_) { /* một số loại ô không hỗ trợ đặt con trỏ */ }
+    }
+  });
+
+  // ===== LỖI JS KHÔNG ĐƯỢC BẮT (ví dụ quên try/catch khi gọi API) =====
+  // Trước đây: nút bấm "không phản hồi", người dùng không biết chuyện gì. Giờ: hiện thông báo lỗi.
+  window.addEventListener('unhandledrejection', (e) => {
+    const err = e.reason;
+    if (err && err.message === 'Chưa đăng nhập') return;   // đang chuyển về trang đăng nhập
+    toast(errorMessage(err), 'danger', 6000);
+  });
 
   /** Tạo vùng chứa thông báo nổi Toast nếu chưa tồn tại. */
   function ensureToastContainer() {
@@ -227,6 +340,11 @@ const Ui = (() => {
         return err.message || 'Không tìm thấy dữ liệu yêu cầu.';
       case 'NOT_IMPLEMENTED':
         return 'Chức năng này đang được phát triển.';
+      case 'NETWORK_ERROR':
+        return err.message || 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.';
+      case 'INTERNAL_ERROR':
+        // Câu từ backend đã có mã lỗi (E-XXXXXX) để báo quản trị viên.
+        return err.message || 'Lỗi hệ thống. Lỗi đã được ghi lại cho quản trị viên.';
       default:
         return err.message || 'Có lỗi xảy ra, vui lòng thử lại.';
     }
@@ -353,6 +471,9 @@ const Ui = (() => {
     formatDateTime,
     parseMoney,
     parseQty,
+    checkMoney,
+    checkQty,
+    setFieldError,
     toast,
     errorMessage,
     clearFieldErrors,

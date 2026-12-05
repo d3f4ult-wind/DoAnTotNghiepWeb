@@ -3,6 +3,8 @@ package vn.edu.hust.qlbh.inventory;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import vn.edu.hust.qlbh.catalog.Product;
+import vn.edu.hust.qlbh.common.Limits;
+import vn.edu.hust.qlbh.common.ApiException;
 
 import java.math.BigDecimal;
 
@@ -46,7 +48,14 @@ public class StockLedger {
                                 String refType, Long refId, String note) {
         // Bước 1: Cập nhật tồn. BigDecimal không dùng dấu +, phải gọi add(); số âm thì add() thành trừ.
         // Không cần save(product): sản phẩm đang được JPA theo dõi -> commit thì tự UPDATE.
-        product.setStockQty(product.getStockQty().add(change));
+        BigDecimal after = product.getStockQty().add(change);
+        // Chặn tồn vượt giới hạn cột CSDL (DECIMAL(12,2)) – chỉ xảy ra khi nhập nhầm số cực lớn.
+        // abs(): giá trị tuyệt đối (bỏ dấu âm) – tồn âm quá sâu cũng chặn.
+        if (after.abs().compareTo(Limits.MAX_STOCK) > 0) {
+            throw ApiException.badRequest("STOCK_OUT_OF_RANGE",
+                    "Tồn kho của \"" + product.getName() + "\" sẽ vượt giới hạn cho phép. Kiểm tra lại số lượng.");
+        }
+        product.setStockQty(after);
 
         // Bước 2: Tạo dòng sổ kho.
         StockMovement m = new StockMovement();

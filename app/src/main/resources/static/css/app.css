@@ -758,3 +758,8 @@ tr.order-cancelled {
 .rank-2 { background: #e2e8f0; color: #334155; border: 2px solid #94a3b8; }
 .rank-3 { background: #ffedd5; color: #9a3412; border: 2px solid #fb923c; }
 .rank-other { background: #f1f5f9; color: #475569; }
+
+/* ===== (05/12/2026 – D23) Mục đã ẩn / ngừng kinh doanh: hiện mờ, kèm nhãn "Đã ẩn" và nút Khôi phục ===== */
+.is-hidden-item { opacity: 0.6; background: repeating-linear-gradient(45deg, #fff, #fff 8px, #f8fafc 8px, #f8fafc 16px); }
+.is-hidden-item:hover { opacity: 0.85; }
+.badge-hidden { background: #e2e8f0; color: #475569; border: 1px solid #cbd5e1; font-weight: 600; }

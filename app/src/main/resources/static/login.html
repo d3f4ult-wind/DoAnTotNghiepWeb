@@ -129,11 +129,14 @@
         '<div class="alert alert-danger"><i class="bi bi-exclamation-octagon-fill me-2"></i>Không kết nối được tới máy chủ.</div>';
     });
 
-  // Bước 2: Hiện thông báo nếu vừa nhập sai mật khẩu (?error) hoặc vừa đăng xuất (?logout)
+  // Bước 2: Hiện thông báo nếu vừa nhập sai mật khẩu (?error), tài khoản vừa bị khoá (?disabled) hoặc vừa đăng xuất (?logout)
   const params = new URLSearchParams(location.search);
   const msg = document.getElementById('msg');
   if (params.has('error')) {
     msg.innerHTML = '<div class="alert alert-danger d-flex align-items-center gap-2"><i class="bi bi-x-circle-fill"></i><span>Sai tên đăng nhập, mật khẩu hoặc tài khoản đang bị khoá.</span></div>';
+  } else if (params.has('disabled')) {
+    // Tài khoản bị quản trị viên khoá trong lúc đang dùng (SessionUserRefreshFilter – D22).
+    msg.innerHTML = '<div class="alert alert-warning d-flex align-items-center gap-2"><i class="bi bi-lock-fill"></i><span>Tài khoản của bạn vừa bị khoá. Liên hệ quản trị viên.</span></div>';
   } else if (params.has('logout')) {
     msg.innerHTML = '<div class="alert alert-info d-flex align-items-center gap-2"><i class="bi bi-check-circle-fill"></i><span>Bạn đã đăng xuất an toàn.</span></div>';
   }

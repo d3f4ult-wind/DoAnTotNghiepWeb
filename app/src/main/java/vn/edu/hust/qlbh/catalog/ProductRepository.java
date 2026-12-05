@@ -8,6 +8,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * REPOSITORY bảng product.
@@ -34,6 +35,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
      *
      * @param q          từ khoá, null = không lọc
      * @param categoryId mã nhóm hàng, null = mọi nhóm
+     * @param includeInactive true = lấy cả sản phẩm đã ngừng kinh doanh (xếp sau sản phẩm đang bán)
      * @return danh sách sắp theo tên
      */
     // @Query: tự viết câu truy vấn thay vì để Spring đoán từ tên hàm.
@@ -42,14 +44,27 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             select p from Product p
               join fetch p.category
               left join fetch p.supplier
-            where p.active = true
+            where (:includeInactive = true or p.active = true)
               and (:q is null or lower(p.name) like lower(concat('%', :q, '%'))
                               or lower(p.code) like lower(concat('%', :q, '%')))
               and (:categoryId is null or p.category.id = :categoryId)
-            order by p.name
+            order by p.active desc, p.name
             """)
     // @Param("q"): gắn tham số Java vào chỗ :q trong câu truy vấn.
-    List<Product> search(@Param("q") String q, @Param("categoryId") Long categoryId);
+    List<Product> search(@Param("q") String q, @Param("categoryId") Long categoryId,
+                         @Param("includeInactive") boolean includeInactive);
+
+    /**
+     * Số sản phẩm ĐANG KINH DOANH thuộc một nhóm. Spring Data tự hiểu "CategoryId" = category.id.
+     * Ví dụ: countByCategoryIdAndActiveTrue(7) -> SELECT COUNT(*) FROM product WHERE category_id = 7 AND active = true
+     */
+    long countByCategoryIdAndActiveTrue(Long categoryId);
+
+    /** Số sản phẩm đang kinh doanh gắn một nhà phân phối. */
+    long countBySupplierIdAndActiveTrue(Long supplierId);
+
+    /** Sản phẩm có mã này (kể cả đã ngừng kinh doanh) – để chặn trùng mã. */
+    Optional<Product> findFirstByCode(String code);
 
     /**
      * Đọc và KHOÁ các dòng sản phẩm (SQL: SELECT ... FOR UPDATE) – dùng khi bán / nhập / kiểm kê / huỷ đơn.

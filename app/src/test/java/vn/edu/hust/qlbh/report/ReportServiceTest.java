@@ -131,7 +131,7 @@ class ReportServiceTest {
     private static ProductResponse product(long id, String name, long stock, long cost) {
         return new ProductResponse(id, "SP" + id, name, 1L, "Nhóm", null, null, "cái",
                 BigDecimal.valueOf(cost * 2), BigDecimal.valueOf(cost),
-                BigDecimal.valueOf(stock), BigDecimal.ONE, StockStatus.IN_STOCK);
+                BigDecimal.valueOf(stock), BigDecimal.ONE, StockStatus.IN_STOCK, true, true, null);
     }
 
     @Test

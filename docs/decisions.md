@@ -173,5 +173,27 @@ Mỗi quyết định: bối cảnh → quyết định → lý do. Dùng làm t
 - **Quyết định:** không làm màn hình riêng; thêm tham số `productId` vào API lịch sử đơn `GET /api/orders` (lọc đơn **có ít nhất một dòng** là sản phẩm đó, dùng `exists` để mỗi đơn chỉ hiện 1 lần) và ô **Sản phẩm** (gợi ý) ở trang Đơn hàng.
 - **Lý do:** dùng lại bộ lọc ngày / người bán / còn nợ sẵn có, ít code, người dùng không phải học thêm màn hình.
 
+## D22 — Xử lý lỗi tập trung, kiểm tra dữ liệu chặt, khoá dòng khi sửa tiền — chốt 05/12/2026
+- **Bối cảnh:** tester thử kịch bản xấu: gõ chữ vào ô số bị âm thầm thành 0 đ / 15 đ; số quá lớn báo "dữ liệu trùng"; lỗi bất ngờ chỉ hiện "Lỗi 500", không ai biết; huỷ đơn 2 lần hoàn kho 2 lần; nhân viên giảm được tiền khách đã trả; khoá tài khoản nhưng người đó vẫn dùng tiếp. Danh sách đầy đủ: `docs/review/kich-ban-xau.md`.
+- **Quyết định:**
+  - **Một chỗ xử lý mọi lỗi** (`common/GlobalExceptionHandler`): mọi lỗi đều trả JSON `{code, message, details}` tiếng Việt, có tên trường tiếng Việt (`common/FieldLabels`, "Dòng 1 – Số lượng"). Lỗi bất ngờ: **ứng dụng không sập**, chỉ yêu cầu đó thất bại, transaction rollback; trả 500 `INTERNAL_ERROR` kèm **mã lỗi ngắn `E-XXXXXX`**, không lộ chi tiết kỹ thuật.
+  - **Nhật ký lỗi cho quản trị viên**: lỗi bất ngờ ghi vào bảng `error_log` (migration V3) – thời gian, người dùng, chức năng, loại lỗi, vết lỗi; ghi bằng transaction riêng (`REQUIRES_NEW`) để không bị rollback cùng nghiệp vụ; nếu ghi thất bại vẫn trả mã và ghi ra file log. ADMIN xem ở trang Quản trị → "Nhật ký lỗi hệ thống", bấm "Đã xử lý". Người dùng báo mã cho quản trị viên → tra đúng lỗi. Chưa gửi thông báo tức thì (Telegram/email) – để lúc triển khai cloud.
+  - **Giới hạn giá trị** (`common/Limits`): tiền là số nguyên ≤ 10 tỷ; số lượng ≤ 1.000.000, tối đa 2 chữ số lẻ (khớp cột `DECIMAL(15,2)` – không để CSDL tự làm tròn); tổng một đơn/phiếu ≤ 1.000 tỷ; tồn ≤ 1 tỷ; tra cứu tối đa 366 ngày; đơn tối đa 200 dòng. Kiểm tra ở **cả hai phía**: frontend chặn gõ chữ + báo dưới ô (`Ui.checkMoney / checkQty`), backend `@Digits / @DecimalMax / @Pattern` (không tin frontend).
+  - **Khoá dòng đơn** (`SELECT … FOR UPDATE`) khi huỷ đơn và thu nợ → không hoàn kho 2 lần, không ghi đè tiền.
+  - **Chỉ CHỦ được giảm số tiền đã trả** (sửa khi ghi nhầm); NHÂN VIÊN chỉ thu thêm → không xoá được tiền đã thu.
+  - **Làm mới tài khoản mỗi yêu cầu** (`auth/SessionUserRefreshFilter`): bị khoá → đăng xuất ngay (cả cookie "ghi nhớ"); đổi vai trò → có hiệu lực ngay. Đổi lại: thêm 1 truy vấn nhỏ theo khoá chính mỗi yêu cầu – không đáng kể với quán nhỏ.
+  - **Giờ Việt Nam cố định** (`TimeZone.setDefault("Asia/Ho_Chi_Minh")` trong `QlbhApplication`): máy chủ cloud để UTC thì đơn buổi sáng vẫn vào đúng ngày.
+- **Lý do:** dữ liệu tiền/kho sai là lỗi nặng nhất của hệ thống bán hàng; xử lý tập trung giúp thêm API mới tự được bảo vệ, không phải nhớ bắt lỗi từng chỗ.
+
+## D23 — Quy tắc "xoá" danh mục khi đang được dùng — chốt 05/12/2026
+- **Bối cảnh:** tester hỏi "xoá nhà phân phối thì sản phẩm liên quan thế nào?". Trước đây ẩn NPP xong, mở sửa sản phẩm thì ô NPP trống → bấm Lưu là **mất NPP** khỏi sản phẩm; ẩn nhóm hàng còn sản phẩm thì sản phẩm "lạc nhóm"; ẩn nhầm không khôi phục được.
+- **Quyết định** (vẫn là xoá mềm – không bao giờ xoá thật vì đơn cũ, sổ kho cần giữ):
+  - **Nhà phân phối**: cho ẩn ("ngừng hợp tác") dù còn sản phẩm. Sản phẩm **giữ nguyên** NPP cũ (hiện kèm "(ngừng hợp tác)") và vẫn bán bình thường. Không chọn được NPP đã ẩn cho sản phẩm khác hoặc phiếu nhập mới (`SUPPLIER_INACTIVE`); sửa sản phẩm mà **giữ nguyên** NPP cũ thì được. Trả về số sản phẩm còn gắn để giao diện thông báo.
+  - **Nhóm hàng**: **không** cho ẩn khi còn sản phẩm đang kinh doanh (`CATEGORY_IN_USE`) – vì nhóm bắt buộc và dùng để lọc. Chuyển sản phẩm sang nhóm khác hoặc ngừng kinh doanh chúng trước.
+  - **Sản phẩm**: ngừng kinh doanh thì không bán / nhập được nữa (`PRODUCT_INACTIVE`), đơn cũ giữ tên + giá chụp sẵn (D11).
+  - **Khôi phục**: CHỦ bật "Hiện cả mục đã ẩn" → nút Khôi phục (`POST /api/{categories|suppliers|products}/{id}/restore`). Kinh doanh lại sản phẩm cần nhóm của nó đang hoạt động.
+  - **Trùng tên/mã** báo rõ đang trùng với mục nào (`CATEGORY_NAME_TAKEN`, `SUPPLIER_NAME_TAKEN`, `PRODUCT_CODE_TAKEN`).
+- **Lý do:** NPP ngừng hợp tác là chuyện thường (hàng tồn vẫn phải bán hết); nhóm hàng thì không nên có sản phẩm "mồ côi".
+
 ## Ghi chú: giải thích tên đề tài "vật liệu xây dựng"
 > Cửa hàng kinh doanh nhóm vật liệu và thiết bị hoàn thiện công trình: gạch ốp lát, thiết bị vệ sinh, vật tư điện nước, cùng thiết bị gia dụng đi kèm khi khách làm nhà — thực tế thường gọi chung là cửa hàng vật liệu xây dựng – điện nước. Hệ thống quản lý theo nhóm hàng tùy chỉnh, không gắn cứng loại hàng, nên áp dụng cho toàn bộ mặt hàng của cửa hàng.

@@ -47,6 +47,7 @@ report/                 báo cáo đồ án, slide
    - **Trong thân hàm:** chia `// Bước 1: …`, `// Bước 2: …`; giải thích cả **cú pháp Java/Spring** (annotation, `compareTo`, stream, lambda, `Optional`, dirty checking…) ở **lần đầu xuất hiện trong mỗi file**; lần sau chỉ ghi ngắn.
    - Mẫu chuẩn: `sales/OrderService.java`.
 10. **Phân công:** AI/SV làm backend + CSDL; frontend do người khác làm theo `docs/frontendInstruction.md`. Mỗi khi thêm / đổi API, cập nhật file đó trong cùng lần sửa.
+11. **Lỗi & dữ liệu đầu vào (D22, D23):** không tự bắt lỗi rồi trả 500 trong controller – ném `ApiException(status, CODE, "câu tiếng Việt")`, còn lại để `common/GlobalExceptionHandler` xử lý (lỗi bất ngờ tự ghi `error_log` + trả mã `E-XXXXXX`). Trường tiền / số lượng mới trong DTO dùng giới hạn ở `common/Limits` (`@Digits` + `@DecimalMax`); tên trường mới thêm nhãn tiếng Việt vào `common/FieldLabels`. Không bao giờ xoá thật danh mục – xoá mềm theo D23. Kịch bản xấu cần thử: `docs/review/kich-ban-xau.md`.
 
 ## 5. Lệnh thường dùng
 ```bash

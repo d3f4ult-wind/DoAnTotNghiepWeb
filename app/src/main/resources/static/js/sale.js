@@ -7,6 +7,10 @@
  * - Tìm kiếm sản phẩm nhanh theo tên/mã & lọc theo dải nút nhóm hàng (GET /api/products).
  * - Quản lý giỏ hàng (đơn nháp trên máy, lưu tạm localStorage).
  * - KHÔNG gửi sellerId trong POST /api/orders vì backend tự lấy người đang đăng nhập.
+ * - (05/12/2026 – D22) Số lượng / đơn giá / giảm giá / tiền khách trả kiểm tra CHẶT (Ui.checkQty / checkMoney):
+ *   gõ sai -> ô đỏ + câu lỗi ngay dưới ô, không gửi đơn. Trước đây "1.5" ở ô đơn giá âm thầm thành 15 đ,
+ *   ô tiền khách trả gõ chữ âm thầm thành 0 (= "nợ toàn bộ").
+ * - Lỗi sản phẩm đã ngừng kinh doanh (PRODUCT_INACTIVE) khi giỏ mở từ trước: báo tên món, tải lại danh sách.
  * - Xử lý 409 INSUFFICIENT_STOCK: hiện bảng Sản phẩm – Cần – Còn và cho phép "Vẫn bán" (allowNegativeStock: true).
  */
 (() => {
@@ -240,7 +244,7 @@
                 <label class="small text-muted d-block mb-1">Số lượng (${Ui.esc(item.unit)})</label>
                 <div class="qty-control">
                   <button type="button" class="btn btn-outline-secondary fw-bold" data-action="dec" data-index="${idx}">−</button>
-                  <input type="text" inputmode="decimal" class="form-control fw-bold" data-action="qty" data-index="${idx}" value="${item.quantity}">
+                  <input type="text" inputmode="decimal" class="form-control fw-bold" data-action="qty" data-index="${idx}" value="${Number.isFinite(item.quantity) ? item.quantity : ''}">
                   <button type="button" class="btn btn-outline-secondary fw-bold" data-action="inc" data-index="${idx}">+</button>
                 </div>
               </div>
@@ -250,7 +254,7 @@
                   ${priceChanged ? `<span class="text-decoration-line-through ms-1">${Api.money(item.listPrice)}</span>` : ''}
                 </label>
                 <input type="text" inputmode="numeric" class="form-control text-end fw-semibold"
-                       data-action="price" data-index="${idx}" value="${item.unitPrice}">
+                       data-action="price" data-index="${idx}" value="${Number.isFinite(item.unitPrice) ? item.unitPrice : ''}">
               </div>
             </div>
 
@@ -291,6 +295,15 @@
         Ui.toast(`Đơn giá của "${item.name}" không hợp lệ.`, 'warning');
         return;
       }
+    }
+
+    // Giảm giá: kiểm tra chặt (không bắt buộc nhập).
+    const discountCheck = Ui.checkMoney(elDiscount.value, 'Giảm giá', { required: false });
+    if (discountCheck.error) {
+      elDiscount.classList.add('is-invalid');
+      Ui.toast(discountCheck.error, 'danger');
+      elDiscount.focus();
+      return;
     }
 
     const { subtotal, discount, total } = calcTotals();
@@ -373,6 +386,15 @@
 
   /** Gửi POST /api/orders để lưu đơn và trừ kho trong cùng 1 transaction. */
   async function submitOrder(payload) {
+    // Tiền khách trả: để trống = trả đủ; gõ sai (chữ, số lẻ…) -> báo lỗi ngay dưới ô, không gửi.
+    if (!payload.allowNegativeStock) {
+      const paidCheck = Ui.checkMoney(elPayPaid.value, 'Tiền khách trả', { required: false });
+      if (paidCheck.error) {
+        elPayPaid.classList.add('is-invalid');
+        elPayPaidError.textContent = paidCheck.error;
+        return;
+      }
+    }
     const { total } = calcTotals();
     if (payload.paidAmount !== null && payload.paidAmount > total) {
       updatePaymentStatusPreview();
@@ -417,6 +439,11 @@
             <td class="money text-danger fw-bold">${Api.qty(s.available)}</td>
           </tr>`).join('');
         shortageModal.show();
+      } else if (err.code === 'PRODUCT_INACTIVE') {
+        // Món trong giỏ vừa bị ngừng kinh doanh (giỏ mở từ trước): báo tên món, tải lại danh sách để thấy.
+        paymentModal.hide();
+        Ui.toast(Ui.errorMessage(err), 'danger', 8000);
+        await searchProducts();
       } else if (err.code === 'INVALID_PAYMENT') {
         elPayPaid.classList.add('is-invalid');
         elPayPaidError.textContent = Ui.errorMessage(err);
@@ -513,8 +540,16 @@
     const item = cart[idx];
     if (!item) return;
 
-    if (input.dataset.action === 'qty') item.quantity = Ui.parseQty(input.value, 0);
-    else if (input.dataset.action === 'price') item.unitPrice = Ui.parseMoney(input.value, 0);
+    // Kiểm tra chặt ngay khi gõ: sai thì ô đỏ + câu lỗi; giá trị NaN để bước "Thanh toán" chặn lại.
+    if (input.dataset.action === 'qty') {
+      const r = Ui.checkQty(input.value, 'Số lượng');
+      Ui.setFieldError(input, r.error);
+      item.quantity = r.error ? NaN : r.value;
+    } else if (input.dataset.action === 'price') {
+      const r = Ui.checkMoney(input.value, 'Đơn giá');
+      Ui.setFieldError(input, r.error);
+      item.unitPrice = r.error ? NaN : r.value;
+    }
 
     const lineEl = elCartItems.querySelector(`[data-line-total="${idx}"]`);
     if (lineEl) lineEl.textContent = Api.money(calcLineTotal(item));
@@ -523,7 +558,10 @@
   });
 
   elCartItems.addEventListener('change', (e) => {
-    if (e.target.closest('input[data-action]')) {
+    const changed = e.target.closest('input[data-action]');
+    // Ô đang sai thì KHÔNG vẽ lại giỏ (vẽ lại sẽ hiện "NaN" và mất câu báo lỗi) – để người dùng sửa.
+    if (changed && changed.classList.contains('is-invalid')) return;
+    if (changed) {
       renderCart();
       renderSearchResults();
       saveDraft();

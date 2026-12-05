@@ -16,6 +16,7 @@ Quy ước: tiền `DECIMAL(15,0)` (VND, không lẻ); số lượng `DECIMAL(12
 | `sales_order_item` | Dòng hàng của đơn | **Lưu bản chụp** tên, đơn vị, giá niêm yết, giá bán thực, giá nhập tại thời điểm bán → báo cáo/lợi nhuận đúng dù sau này đổi giá |
 | `stock_receipt` / `_item` | Phiếu nhập hàng | Nhập → cộng tồn, cập nhật giá nhập |
 | `stock_movement` | **Sổ kho** (mọi biến động tồn) | Mỗi lần bán, huỷ, nhập, kiểm kê đều ghi 1 dòng: số thay đổi + tồn sau → truy vết được tồn kho |
+| `error_log` | **Nhật ký lỗi hệ thống** (D22) | Mỗi lỗi bất ngờ (HTTP 500) 1 dòng: `error_code` (E-XXXXXX, UNIQUE – mã người dùng thấy), thời gian, người dùng, method + đường dẫn, loại lỗi, thông báo, vết lỗi (`TEXT`), `resolved` / `resolved_at` / `resolved_by`. Không có khoá ngoại (ghi được cả khi chưa đăng nhập). Thêm ở `V3__error_log.sql` |
 
 ## Ràng buộc quan trọng
 - `CHECK` không âm cho tiền; `quantity > 0` ở dòng đơn / phiếu nhập.

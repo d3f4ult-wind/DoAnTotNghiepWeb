@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.*;
 import vn.edu.hust.qlbh.catalog.CatalogDtos.*;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * CONTROLLER DANH MỤC – nhóm hàng, nhà phân phối, sản phẩm.
@@ -26,10 +27,13 @@ public class CatalogController {
 
     // ===== /api/categories – nhóm hàng =====
 
-    /** GET /api/categories – danh sách nhóm hàng. */
+    /**
+     * GET /api/categories – danh sách nhóm hàng đang dùng.
+     * GET /api/categories?includeInactive=true – lấy cả nhóm đã ẩn (trường "active" = false) để khôi phục.
+     */
     @GetMapping("/categories")
-    public List<CategoryResponse> categories() {
-        return catalogService.listCategories();
+    public List<CategoryResponse> categories(@RequestParam(defaultValue = "false") boolean includeInactive) {
+        return catalogService.listCategories(includeInactive);
     }
 
     /** POST /api/categories – thêm nhóm hàng. */
@@ -46,18 +50,25 @@ public class CatalogController {
         return catalogService.saveCategory(id, req);
     }
 
-    /** DELETE /api/categories/{id} – ẩn nhóm hàng. */
+    /** DELETE /api/categories/{id} – ẩn nhóm hàng (bị chặn nếu còn sản phẩm đang kinh doanh – CATEGORY_IN_USE). */
     @DeleteMapping("/categories/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)   // 204: thành công, không có nội dung trả về
     public void deleteCategory(@PathVariable Long id) {
         catalogService.deactivateCategory(id);
     }
 
+    /** POST /api/categories/{id}/restore – khôi phục nhóm hàng đã ẩn. */
+    @PostMapping("/categories/{id}/restore")
+    public CategoryResponse restoreCategory(@PathVariable Long id) {
+        return catalogService.restoreCategory(id);
+    }
+
     // ===== /api/suppliers – nhà phân phối =====
 
+    /** GET /api/suppliers[?includeInactive=true] – nhà phân phối đang hợp tác (hoặc tất cả). */
     @GetMapping("/suppliers")
-    public List<SupplierResponse> suppliers() {
-        return catalogService.listSuppliers();
+    public List<SupplierResponse> suppliers(@RequestParam(defaultValue = "false") boolean includeInactive) {
+        return catalogService.listSuppliers(includeInactive);
     }
 
     @PostMapping("/suppliers")
@@ -71,10 +82,19 @@ public class CatalogController {
         return catalogService.saveSupplier(id, req);
     }
 
+    /**
+     * DELETE /api/suppliers/{id} – ngừng hợp tác (ẩn). Sản phẩm đang gắn NPP này KHÔNG bị đổi.
+     * Trả về {"productCount": 5} = số sản phẩm đang kinh doanh vẫn ghi NPP này (để giao diện thông báo).
+     */
     @DeleteMapping("/suppliers/{id}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deleteSupplier(@PathVariable Long id) {
-        catalogService.deactivateSupplier(id);
+    public Map<String, Long> deleteSupplier(@PathVariable Long id) {
+        return Map.of("productCount", catalogService.deactivateSupplier(id));
+    }
+
+    /** POST /api/suppliers/{id}/restore – hợp tác lại. */
+    @PostMapping("/suppliers/{id}/restore")
+    public SupplierResponse restoreSupplier(@PathVariable Long id) {
+        return catalogService.restoreSupplier(id);
     }
 
     // ===== /api/products – sản phẩm =====
@@ -84,11 +104,13 @@ public class CatalogController {
      *
      * @param q          @RequestParam(required = false): tham số trên URL, không bắt buộc
      * @param categoryId lọc theo nhóm, không bắt buộc
+     * @param includeInactive true = lấy cả sản phẩm đã ngừng kinh doanh (trường "active" = false)
      */
     @GetMapping("/products")
     public List<ProductResponse> products(@RequestParam(required = false) String q,
-                                          @RequestParam(required = false) Long categoryId) {
-        return catalogService.searchProducts(q, categoryId);
+                                          @RequestParam(required = false) Long categoryId,
+                                          @RequestParam(defaultValue = "false") boolean includeInactive) {
+        return catalogService.searchProducts(q, categoryId, includeInactive);
     }
 
     @GetMapping("/products/{id}")
@@ -112,5 +134,11 @@ public class CatalogController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteProduct(@PathVariable Long id) {
         catalogService.deactivateProduct(id);
+    }
+
+    /** POST /api/products/{id}/restore – kinh doanh lại sản phẩm đã ngừng. */
+    @PostMapping("/products/{id}/restore")
+    public ProductResponse restoreProduct(@PathVariable Long id) {
+        return catalogService.restoreProduct(id);
     }
 }

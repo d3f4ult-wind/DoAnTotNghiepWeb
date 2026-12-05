@@ -1,11 +1,13 @@
 package vn.edu.hust.qlbh.sales;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.hust.qlbh.catalog.CatalogService;
 import vn.edu.hust.qlbh.catalog.Product;
 import vn.edu.hust.qlbh.common.ApiException;
+import vn.edu.hust.qlbh.common.Limits;
 import vn.edu.hust.qlbh.common.Money;
 import vn.edu.hust.qlbh.inventory.MovementType;
 import vn.edu.hust.qlbh.inventory.StockLedger;
@@ -17,6 +19,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 
 /**
@@ -99,7 +102,9 @@ public class OrderService {
         for (Map.Entry<Long, BigDecimal> e : qtyByProduct.entrySet()) {
             Product p = products.get(e.getKey());
             if (!p.isActive()) {
-                throw ApiException.notFound("Sản phẩm", e.getKey());   // đã ngừng kinh doanh
+                // Ví dụ: giỏ hàng mở từ sáng, trưa chủ ngừng kinh doanh món đó -> báo rõ tên món.
+                throw ApiException.badRequest("PRODUCT_INACTIVE",
+                        "Sản phẩm \"" + p.getName() + "\" đã ngừng kinh doanh. Bỏ khỏi đơn rồi xác nhận lại.");
             }
             if (p.getStockQty().compareTo(e.getValue()) < 0) {        // tồn < cần
                 shortages.add(new StockShortage(p.getId(), p.getName(), e.getValue(), p.getStockQty()));
@@ -145,6 +150,11 @@ public class OrderService {
         }
 
         // Bước 8: Giảm giá trên tổng đơn – không được lớn hơn tiền hàng.
+        // Chặn đơn quá lớn (gõ nhầm thêm vài số 0) – tránh tràn cột tiền trong CSDL.
+        if (subtotal.compareTo(Limits.MAX_DOCUMENT_TOTAL) > 0) {
+            throw ApiException.badRequest("ORDER_TOO_LARGE",
+                    "Tổng tiền hàng quá lớn (" + subtotal.toPlainString() + " đ). Kiểm tra lại số lượng / đơn giá.");
+        }
         BigDecimal discount = Money.round(Money.nz(req.discountAmount()));
         if (discount.compareTo(subtotal) > 0) {
             throw ApiException.badRequest("INVALID_DISCOUNT", "Giảm giá không được lớn hơn tổng tiền hàng");
@@ -204,9 +214,17 @@ public class OrderService {
     @Transactional(readOnly = true)
     public List<OrderSummary> search(LocalDate from, LocalDate to, Long sellerId,
                                      PaymentStatus paymentStatus, boolean unpaidOnly, Long productId) {
-        // Bước 1: Giá trị mặc định cho khoảng ngày.
+        // Bước 1: Giá trị mặc định cho khoảng ngày + kiểm tra khoảng hợp lệ.
         LocalDate start = from != null ? from : LocalDate.now();
         LocalDate end = to != null ? to : start;
+        if (end.isBefore(start)) {
+            throw ApiException.badRequest("INVALID_RANGE", "Ngày kết thúc không được trước ngày bắt đầu");
+        }
+        // ChronoUnit.DAYS.between(a, b): số ngày từ a đến b.
+        if (ChronoUnit.DAYS.between(start, end) >= Limits.MAX_SEARCH_DAYS) {
+            throw ApiException.badRequest("RANGE_TOO_LARGE",
+                    "Chỉ tra tối đa " + Limits.MAX_SEARCH_DAYS + " ngày mỗi lần. Thu hẹp khoảng ngày lại.");
+        }
         // Bước 2: Đổi ngày thành khoảng thời gian [0h ngày đầu, 0h ngày SAU ngày cuối) để lấy trọn ngày cuối.
         // atStartOfDay(): 0 giờ 00 của ngày đó; plusDays(1): cộng thêm 1 ngày.
         return orderRepository.search(start.atStartOfDay(), end.plusDays(1).atStartOfDay(),
@@ -220,12 +238,14 @@ public class OrderService {
      * Ví dụ: đơn 805.000đ đã cọc 200.000đ; hôm nay khách trả hết -> paidAmount = 805.000 -> PAID.
      * (Tại sao gửi TỔNG đã trả chứ không gửi số trả thêm: xem OrderDtos.UpdatePaymentRequest.)
      *
-     * @throws ApiException NOT_FOUND; ORDER_CANCELLED (400); INVALID_PAYMENT (400) trả quá tổng đơn
+     * @param canDecrease true = người thao tác là CHỦ cửa hàng, được phép GIẢM số đã trả (sửa ghi nhầm)
+     * @throws ApiException NOT_FOUND; ORDER_CANCELLED (400); INVALID_PAYMENT (400) trả quá tổng đơn;
+     *                      PAYMENT_DECREASE_FORBIDDEN (403) nhân viên giảm số đã trả
      */
     @Transactional
-    public OrderResponse updatePayment(Long id, UpdatePaymentRequest req) {
-        // Bước 1: Lấy đơn.
-        SalesOrder order = findWithItems(id);
+    public OrderResponse updatePayment(Long id, UpdatePaymentRequest req, boolean canDecrease) {
+        // Bước 1: Lấy đơn VÀ KHOÁ dòng đơn (SELECT ... FOR UPDATE) – tránh hai máy cùng thu / vừa thu vừa huỷ.
+        SalesOrder order = findForUpdate(id);
 
         // Bước 2: Đơn đã huỷ thì không thu tiền. "==" so sánh enum được vì mỗi giá trị enum là duy nhất.
         if (order.getStatus() == OrderStatus.CANCELLED) {
@@ -236,6 +256,15 @@ public class OrderService {
         BigDecimal paid = Money.round(req.paidAmount());
         if (paid.compareTo(order.getTotalAmount()) > 0) {
             throw ApiException.badRequest("INVALID_PAYMENT", "Số tiền đã trả lớn hơn tổng đơn");
+        }
+
+        // Bước 3b: Không cho NHÂN VIÊN giảm số tiền đã thu (tránh xoá tiền đã nhận của khách).
+        // Ví dụ: đơn đã trả 2.000.000, nhân viên gửi paidAmount = 500.000 -> PAYMENT_DECREASE_FORBIDDEN.
+        // Chủ cửa hàng được giảm (sửa khi ghi nhầm).
+        if (paid.compareTo(order.getPaidAmount()) < 0 && !canDecrease) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "PAYMENT_DECREASE_FORBIDDEN",
+                    "Không được giảm số tiền khách đã trả (đang là " + order.getPaidAmount().toPlainString()
+                            + " đ). Nếu ghi nhầm, nhờ chủ cửa hàng sửa.");
         }
 
         // Bước 4: Cập nhật tiền đã trả + trạng thái; ghi chú mới (nếu có) thay ghi chú cũ.
@@ -256,8 +285,10 @@ public class OrderService {
      */
     @Transactional
     public OrderResponse cancel(Long id) {
-        // Bước 1: Lấy đơn, không cho huỷ hai lần (nếu không sẽ hoàn kho hai lần).
-        SalesOrder order = findWithItems(id);
+        // Bước 1: Lấy đơn VÀ KHOÁ dòng đơn, không cho huỷ hai lần (nếu không sẽ hoàn kho hai lần).
+        // Khoá cần thiết khi bấm "Huỷ" 2 lần liên tiếp / 2 máy cùng huỷ: yêu cầu thứ hai phải CHỜ yêu cầu đầu
+        // xong, rồi đọc lại thấy CANCELLED -> báo lỗi, thay vì cả hai cùng thấy COMPLETED và cùng hoàn kho.
+        SalesOrder order = findForUpdate(id);
         if (order.getStatus() == OrderStatus.CANCELLED) {
             throw ApiException.badRequest("ORDER_CANCELLED", "Đơn đã huỷ trước đó");
         }
@@ -349,6 +380,11 @@ public class OrderService {
     // ===== Hàm phụ dùng riêng trong class =====
 
     /** Lấy đơn kèm người bán và món; không có -> NOT_FOUND. */
+    /** Đọc đơn và khoá dòng đơn tới hết transaction (xem SalesOrderRepository.findByIdForUpdate). */
+    private SalesOrder findForUpdate(Long id) {
+        return orderRepository.findByIdForUpdate(id).orElseThrow(() -> ApiException.notFound("Đơn hàng", id));
+    }
+
     private SalesOrder findWithItems(Long id) {
         return orderRepository.findWithItemsById(id).orElseThrow(() -> ApiException.notFound("Đơn hàng", id));
     }

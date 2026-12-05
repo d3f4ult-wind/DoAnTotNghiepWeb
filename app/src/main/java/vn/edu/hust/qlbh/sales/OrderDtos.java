@@ -1,5 +1,7 @@
 package vn.edu.hust.qlbh.sales;
 
+import vn.edu.hust.qlbh.common.Limits;
+
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 
@@ -32,13 +34,13 @@ public final class OrderDtos {
      */
     public record CreateOrderRequest(
             @Size(max = 100) String customerName,
-            @Size(max = 20) String customerPhone,
+            @Size(max = 20) @Pattern(regexp = Limits.PHONE_REGEX, message = Limits.PHONE_MESSAGE) String customerPhone,
             @NotNull PaymentMethod paymentMethod,
-            @PositiveOrZero BigDecimal discountAmount,
-            @PositiveOrZero BigDecimal paidAmount,
+            @PositiveOrZero @Digits(integer = 11, fraction = 0) @DecimalMax(Limits.MAX_MONEY) BigDecimal discountAmount,
+            @PositiveOrZero @Digits(integer = 11, fraction = 0) @DecimalMax(Limits.MAX_MONEY) BigDecimal paidAmount,
             @Size(max = 500) String note,
             boolean allowNegativeStock,
-            @NotEmpty @Valid List<Item> items) {
+            @NotEmpty @Size(max = 200) @Valid List<@NotNull Item> items) {
 
         /**
          * Một món trong giỏ.
@@ -47,8 +49,8 @@ public final class OrderDtos {
          */
         public record Item(
                 @NotNull Long productId,
-                @NotNull @Positive BigDecimal quantity,
-                @PositiveOrZero BigDecimal unitPrice) {
+                @NotNull @Positive @Digits(integer = 7, fraction = 2) @DecimalMax(Limits.MAX_QTY) BigDecimal quantity,
+                @PositiveOrZero @Digits(integer = 11, fraction = 0) @DecimalMax(Limits.MAX_MONEY) BigDecimal unitPrice) {
         }
     }
 
@@ -60,7 +62,7 @@ public final class OrderDtos {
      *                   Tại sao gửi tổng? Mạng chập chờn khiến frontend gửi lặp 2 lần thì kết quả vẫn đúng;
      *                   còn gửi "cộng thêm" thì sẽ bị cộng 2 lần.
      */
-    public record UpdatePaymentRequest(@NotNull @PositiveOrZero BigDecimal paidAmount,
+    public record UpdatePaymentRequest(@NotNull @PositiveOrZero @Digits(integer = 11, fraction = 0) @DecimalMax(Limits.MAX_MONEY) BigDecimal paidAmount,
                                        @Size(max = 500) String note) {
     }
 

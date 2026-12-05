@@ -6,6 +6,8 @@
  * CÔNG DỤNG (cập nhật phân quyền D15 – mục 4.8, 5.2 & mục 7 #3):
  * - OWNER + STAFF: xem hàng sắp hết, lập phiếu nhập hàng, xem 50 phiếu nhập gần nhất.
  * - CHỈ OWNER: kiểm kê điều chỉnh tồn kho và xem sổ kho (tab Kiểm kê ẩn với STAFF).
+ * - (05/12/2026 – D22) Số lượng / giá nhập / số đếm kiểm kê kiểm tra CHẶT (Ui.checkQty / checkMoney):
+ *   gõ sai -> ô đỏ + câu lỗi, không gửi. Backend còn chặn sản phẩm đã ngừng kinh doanh và NPP đã ngừng hợp tác.
  */
 (() => {
   let isOwner = false;
@@ -192,12 +194,12 @@
             <div class="col-6">
               <label class="small text-muted mb-1">Số lượng nhập</label>
               <input type="text" inputmode="decimal" class="form-control text-end fw-bold"
-                     data-rec-qty="${idx}" value="${item.quantity}">
+                     data-rec-qty="${idx}" value="${Number.isFinite(item.quantity) ? item.quantity : ''}">
             </div>
             <div class="col-6">
               <label class="small text-muted mb-1">Giá nhập (đ)</label>
               <input type="text" inputmode="numeric" class="form-control text-end"
-                     data-rec-cost="${idx}" value="${item.costPrice}">
+                     data-rec-cost="${idx}" value="${Number.isFinite(item.costPrice) ? item.costPrice : ''}">
             </div>
           </div>
           <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top">
@@ -225,11 +227,11 @@
     }
     for (const item of receiptItems) {
       if (!Number.isFinite(item.quantity) || item.quantity <= 0) {
-        Ui.toast(`Số lượng nhập của "${item.name}" phải lớn hơn 0.`, 'warning');
+        Ui.toast(`Số lượng nhập của "${item.name}" không hợp lệ (phải là số > 0, tối đa 2 chữ số lẻ).`, 'warning');
         return;
       }
       if (!Number.isFinite(item.costPrice) || item.costPrice < 0) {
-        Ui.toast(`Giá nhập của "${item.name}" không hợp lệ.`, 'warning');
+        Ui.toast(`Giá nhập của "${item.name}" không hợp lệ (chỉ chữ số, không có số lẻ).`, 'warning');
         return;
       }
     }
@@ -373,11 +375,13 @@
       Ui.applyValidationErrors(elAdjForm, { actualQty: 'Vui lòng nhập số đếm thực tế.' });
       return;
     }
-    const actualQty = Ui.parseQty(raw, -1);
-    if (actualQty < 0) {
-      Ui.applyValidationErrors(elAdjForm, { actualQty: 'Số đếm thực tế phải >= 0.' });
+    // Số đếm thực tế: cho phép 0 (hết sạch hàng), không cho chữ / số âm / quá 2 chữ số lẻ.
+    const check = Ui.checkQty(raw, 'Số đếm thực tế', { positive: false });
+    if (check.error) {
+      Ui.applyValidationErrors(elAdjForm, { actualQty: check.error });
       return;
     }
+    const actualQty = check.value;
 
     elBtnSubmitAdjust.disabled = true;
     try {
@@ -483,18 +487,22 @@
     const qtyInput = e.target.closest('[data-rec-qty]');
     if (qtyInput) {
       const idx = Number(qtyInput.dataset.recQty);
-      receiptItems[idx].quantity = Ui.parseQty(qtyInput.value, 0);
+      const r = Ui.checkQty(qtyInput.value, 'Số lượng nhập');
+      Ui.setFieldError(qtyInput, r.error);
+      receiptItems[idx].quantity = r.error ? NaN : r.value;
       const subEl = elRecItems.querySelector(`[data-rec-sub="${idx}"]`);
-      if (subEl) subEl.textContent = Api.money(Math.round(receiptItems[idx].quantity * receiptItems[idx].costPrice));
+      if (subEl) subEl.textContent = Api.money(Math.round((receiptItems[idx].quantity || 0) * (receiptItems[idx].costPrice || 0)));
       updateReceiptTotal();
       return;
     }
     const costInput = e.target.closest('[data-rec-cost]');
     if (costInput) {
       const idx = Number(costInput.dataset.recCost);
-      receiptItems[idx].costPrice = Ui.parseMoney(costInput.value, 0);
+      const r = Ui.checkMoney(costInput.value, 'Giá nhập');
+      Ui.setFieldError(costInput, r.error);
+      receiptItems[idx].costPrice = r.error ? NaN : r.value;
       const subEl = elRecItems.querySelector(`[data-rec-sub="${idx}"]`);
-      if (subEl) subEl.textContent = Api.money(Math.round(receiptItems[idx].quantity * receiptItems[idx].costPrice));
+      if (subEl) subEl.textContent = Api.money(Math.round((receiptItems[idx].quantity || 0) * (receiptItems[idx].costPrice || 0)));
       updateReceiptTotal();
     }
   });

@@ -27,6 +27,12 @@
   </div>
 
   <!-- 3 tab quản lý: Sản phẩm / Nhóm hàng / Nhà phân phối -->
+  <!-- (05/12/2026 – D23) Chỉ CHỦ: hiện cả sản phẩm ngừng kinh doanh, nhóm hàng / NPP đã ẩn để KHÔI PHỤC khi lỡ ẩn nhầm.
+       Áp dụng cho cả 3 tab. Mục đã ẩn hiện mờ, có nhãn "Đã ẩn" và nút "Khôi phục". -->
+  <div class="form-check form-switch mb-2 owner-only-action">
+    <input class="form-check-input" type="checkbox" role="switch" id="show-hidden">
+    <label class="form-check-label" for="show-hidden">Hiện cả mục đã ẩn / ngừng kinh doanh (để khôi phục)</label>
+  </div>
   <ul class="nav nav-tabs nav-tabs-responsive mb-3" id="catalog-tabs" role="tablist">
     <li class="nav-item" role="presentation">
       <button class="nav-link active" id="tab-products-btn" data-bs-toggle="tab"

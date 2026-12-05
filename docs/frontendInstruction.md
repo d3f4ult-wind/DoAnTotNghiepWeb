@@ -139,7 +139,7 @@ try {
 
 | HTTP | `code` | Khi nào | Frontend nên làm |
 |---|---|---|---|
-| 400 | `VALIDATION_ERROR` | Thiếu / sai trường. `details` = `{ "tênTrường": "lý do" }` | Tô đỏ ô tương ứng |
+| 400 | `VALIDATION_ERROR` | Thiếu / sai trường. `details` = `{ "tênTrường": "lý do" }`. Từ 05/12 `message` = "Tên trường tiếng Việt: lý do (và N lỗi khác)" | Tô đỏ ô tương ứng / hiện `message` |
 | 400 | `INVALID_DISCOUNT` | Giảm giá > tổng tiền hàng | Báo lỗi ở ô giảm giá |
 | 400 | `INVALID_PAYMENT` | Tiền khách trả > tổng đơn | Báo lỗi ở ô tiền trả |
 | 400 | `ORDER_CANCELLED` | Thao tác trên đơn đã huỷ | Báo lỗi, tải lại đơn |
@@ -158,6 +158,21 @@ try {
 | 409 | `INSUFFICIENT_STOCK` | Không đủ tồn kho khi xác nhận đơn | Xem mục 5.1 |
 | 409 | `DATA_CONFLICT` | Trùng dữ liệu (ví dụ tên nhóm hàng đã có, mã SP trùng) | Báo lỗi |
 | 429 | `PIN_BLOCKED` | Đổi người: sai PIN 5 lần liên tiếp → khoá đổi người 5 phút trên trình duyệt đó | Báo "thử lại sau ít phút" |
+| 400 | `INVALID_FORMAT` *(05/12)* | JSON sai kiểu (chữ vào ô số, giá trị enum lạ). `details` = `{ "items[0].quantity": "phải là số…" }` | Hiện `message` (đã có tên trường tiếng Việt) |
+| 400 | `INVALID_PARAM` / `MISSING_PARAM` *(05/12)* | Tham số URL sai định dạng / thiếu | Hiện `message` |
+| 400 | `VALUE_OUT_OF_RANGE` *(05/12)* | Giá trị vượt giới hạn cột CSDL (lọt qua kiểm tra) | Hiện `message` |
+| 400 | `ORDER_TOO_LARGE` / `RECEIPT_TOO_LARGE` / `STOCK_OUT_OF_RANGE` *(05/12)* | Tổng đơn/phiếu > 1.000 tỷ, tồn > 1 tỷ (thường do gõ thừa số 0) | Hiện `message` |
+| 400 | `RANGE_TOO_LARGE` *(05/12)* | Tra lịch sử đơn > 366 ngày | Báo ở ô ngày |
+| 400 | `PRODUCT_INACTIVE` *(05/12)* | Bán / nhập sản phẩm đã ngừng kinh doanh (máy khác vừa ẩn) | Hiện `message`, tải lại danh sách hàng |
+| 400 | `SUPPLIER_INACTIVE` / `CATEGORY_INACTIVE` *(05/12)* | Chọn NPP / nhóm đã ẩn (khác cái sản phẩm đang có), khôi phục SP khi nhóm đang ẩn | Hiện `message` |
+| 401 | `ACCOUNT_DISABLED` *(05/12)* | Tài khoản vừa bị ADMIN khoá (phiên bị huỷ) | `api.js` tự chuyển `/login.html?disabled` |
+| 403 | `PAYMENT_DECREASE_FORBIDDEN` *(05/12)* | NHÂN VIÊN thu nợ với số **nhỏ hơn** số đã trả | Hiện `message` |
+| 405 / 415 | `METHOD_NOT_ALLOWED` / `UNSUPPORTED_MEDIA_TYPE` *(05/12)* | Gọi sai method / Content-Type (lỗi lập trình) | Hiện `message` |
+| 409 | `CATEGORY_IN_USE` *(05/12)* | Ẩn nhóm còn sản phẩm đang kinh doanh. `details.productCount` | Hiện `message` |
+| 409 | `CATEGORY_NAME_TAKEN` / `SUPPLIER_NAME_TAKEN` / `PRODUCT_CODE_TAKEN` *(05/12)* | Trùng tên nhóm (không phân biệt hoa thường) / tên NPP đang hợp tác / mã SP | Báo ở ô tên / mã |
+| 409 | `DATA_IN_USE` *(05/12)* | Vướng khoá ngoại (dữ liệu đang được dùng) | Hiện `message` |
+| 409 | `CONCURRENT_UPDATE` *(05/12)* | Hai người sửa cùng lúc, khoá chờ quá lâu | Hiện `message`, tải lại |
+| 500 | `INTERNAL_ERROR` *(05/12)* | **Lỗi bất ngờ** – đã ghi nhật ký. `details.errorCode` = `E-XXXXXX`, `message` đã chứa mã | Hiện `message` (để người dùng báo mã cho quản trị viên) |
 | 501 | `NOT_IMPLEMENTED` | API chưa làm (hiện không còn API nào trả mã này) | Ẩn chức năng / hiện "đang phát triển" |
 
 ### 3.3. Bảng đổi mã sang tiếng Việt
@@ -532,3 +547,25 @@ Backend đã chạy theo 3 vai trò **ADMIN / CHỦ (OWNER) / NHÂN VIÊN (STAFF
 | 7 | Cập nhật trang đăng nhập / hướng dẫn: tài khoản demo mới (mục 1) | `demo / demo123` không còn |
 
 **Đã xoá khỏi backend ngày 03/12/2026** (frontend không còn dùng): trường `sellerId` trong `POST /api/orders` (nếu lỡ gửi thì bị bỏ qua), `ownerUnlocked` trong `/api/me`, `POST /api/owner/unlock`, `POST /api/owner/lock`; và hàm `Api.withOwnerPin` trong `api.js`.
+
+---
+
+## 8. ✅ Rà soát kịch bản xấu (05/12/2026 – D22, D23) – đã làm ở bản HTML/JS hiện tại
+
+Danh sách kịch bản + kết quả mong đợi: `docs/review/kich-ban-xau.md`. Nếu viết lại frontend, **giữ đủ các điểm sau**:
+
+1. **Ô số không được "đoán"**: không dùng kiểu `parseInt(s.replace(/\D/g,''))` (biến "abc" thành 0, "1.5" thành 15). Dùng `Ui.checkMoney(raw, nhãn, {required, positive})` và `Ui.checkQty(...)` → trả `{ value, error }`; có `error` thì `Ui.setFieldError(input, error)` và **không gửi**.
+   - Tiền: chữ số, có thể có dấu chấm ngăn nghìn đúng nhóm 3 ("1.500.000"), không số lẻ, ≤ 10 tỷ.
+   - Số lượng: tối đa 2 chữ số lẻ (dấu `,` hoặc `.`), ≤ 1.000.000.
+   - `ui.js` tự lọc ký tự khi gõ theo `inputmode`: `numeric` (chỉ số + dấu chấm), `decimal` (số + `,` `.`), `tel` (số + - . ( ) khoảng trắng).
+2. **Lỗi không bắt** (promise bị từ chối) → `ui.js` hiện toast; mất mạng → `NETWORK_ERROR` "Không kết nối được máy chủ…".
+3. **Danh mục đã ẩn** (D23):
+   - `GET /api/categories?includeInactive=true`, `/api/suppliers?includeInactive=true`, `/api/products?includeInactive=true` (chỉ CHỦ dùng – công tắc "Hiện cả mục đã ẩn"). Kết quả có thêm `active`; sản phẩm có thêm `categoryActive`, `supplierActive` (null nếu không có NPP).
+   - `POST /api/categories/{id}/restore`, `/api/suppliers/{id}/restore`, `/api/products/{id}/restore` → trả lại đối tượng.
+   - `DELETE /api/suppliers/{id}` trả `{ "productCount": n }` (số sản phẩm còn giữ tên NPP này).
+   - **Form sửa sản phẩm**: nếu nhóm / NPP hiện tại của sản phẩm đã ẩn thì **vẫn phải có trong ô chọn** (kèm "(ngừng hợp tác)"), nếu không bấm Lưu sẽ làm mất NPP.
+4. **Thu nợ**: NHÂN VIÊN không được gửi số nhỏ hơn số đã trả (403 `PAYMENT_DECREASE_FORBIDDEN`). Huỷ đơn đã trả tiền → nhắc hoàn tiền cho khách.
+5. **Nhật ký lỗi – chỉ ADMIN** (`admin.html`, `js/admin-errors.js`):
+   - `GET /api/admin/errors?unresolvedOnly=true|false` → `{ "unresolvedCount": 2, "items": [ { "id", "errorCode", "occurredAt", "username", "httpMethod", "path", "exceptionType", "message", "resolved", "resolvedAt", "resolvedBy" } ] }` (tối đa 200 dòng, mới nhất trước).
+   - `GET /api/admin/errors/{id}` → `{ "summary": {…như trên}, "stackTrace": "..." }`.
+   - `POST /api/admin/errors/{id}/resolve` body `{ "resolved": true }` (hoặc `false` để mở lại).

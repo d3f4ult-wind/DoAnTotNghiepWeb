@@ -88,7 +88,55 @@
   <div id="admin-user-cards" class="d-md-none">
     <div class="text-center py-4 text-muted">Đang tải danh sách tài khoản…</div>
   </div>
+  <!-- ==================== NHẬT KÝ LỖI HỆ THỐNG (05/12/2026 – D22) ====================
+       Lỗi bất ngờ (HTTP 500) được backend ghi vào bảng error_log kèm mã ngắn (E-XXXXXX).
+       Người dùng thấy mã này trong thông báo lỗi và báo lại; quản trị viên tra mã ở đây, xem vết lỗi, xử lý xong
+       thì bấm "Đã xử lý". Code: js/admin-errors.js, API: /api/admin/errors. -->
+  <section class="mt-4" id="error-log-section">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+      <h2 class="h5 fw-bold mb-0">
+        <i class="bi bi-bug-fill text-danger"></i> Nhật ký lỗi hệ thống
+        <span class="badge bg-danger ms-1" id="err-unresolved-badge">0</span>
+      </h2>
+      <div class="d-flex align-items-center gap-3">
+        <div class="form-check form-switch mb-0">
+          <input class="form-check-input" type="checkbox" role="switch" id="err-unresolved-only" checked>
+          <label class="form-check-label" for="err-unresolved-only">Chỉ lỗi chưa xử lý</label>
+        </div>
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-err-refresh">
+          <i class="bi bi-arrow-clockwise"></i> Tải lại
+        </button>
+      </div>
+    </div>
+    <div class="small text-muted mb-2">
+      Lỗi bất ngờ khi dùng ứng dụng được tự động ghi lại ở đây. Người dùng sẽ thấy mã lỗi (ví dụ <code>E-7K3M9Q</code>) để báo cho bạn.
+    </div>
+    <div id="err-list" class="d-flex flex-column gap-2"></div>
+  </section>
 </main>
+
+<!-- Chi tiết một lỗi -->
+<div class="modal fade" id="errorDetailModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold" id="err-detail-title">Chi tiết lỗi</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+      <div class="modal-body">
+        <div id="err-detail-meta" class="mb-2 small"></div>
+        <div class="small fw-bold mb-1">Vết lỗi (stack trace) – gửi kèm cho người sửa code:</div>
+        <pre class="bg-light border rounded p-2 small mb-0" style="white-space: pre-wrap; max-height: 60vh;" id="err-detail-stack"></pre>
+      </div>
+      <div class="modal-footer gap-2">
+        <button type="button" class="btn btn-outline-secondary" id="btn-err-copy">
+          <i class="bi bi-clipboard"></i> Sao chép
+        </button>
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Đóng</button>
+      </div>
+    </div>
+  </div>
+</div>
 
 <!-- ==================== MODAL TẠO TÀI KHOẢN MỚI (POST /api/admin/users) ==================== -->
 <div class="modal fade" id="createUserModal" tabindex="-1" aria-hidden="true">
@@ -237,5 +285,6 @@
 <script src="/js/ui.js"></script>
 <script src="/js/layout.js"></script>
 <script src="/js/admin.js"></script>
+<script src="/js/admin-errors.js"></script>
 </body>
 </html>

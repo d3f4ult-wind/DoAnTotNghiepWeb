@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import vn.edu.hust.qlbh.auth.AppUserPrincipal;
+import vn.edu.hust.qlbh.auth.Role;
 import vn.edu.hust.qlbh.sales.OrderDtos.*;
 
 import java.time.LocalDate;
@@ -65,11 +66,12 @@ public class OrderController {
 
     /**
      * PATCH /api/orders/{id}/payment – thu nợ. PATCH = sửa MỘT PHẦN (chỉ phần thanh toán).
-     * Lưu ý: paidAmount là TỔNG đã trả.
+     * Lưu ý: paidAmount là TỔNG đã trả. Chỉ CHỦ cửa hàng được GIẢM số đã trả (sửa khi ghi nhầm).
      */
     @PatchMapping("/{id}/payment")
-    public OrderResponse updatePayment(@PathVariable Long id, @Valid @RequestBody UpdatePaymentRequest req) {
-        return orderService.updatePayment(id, req);
+    public OrderResponse updatePayment(@PathVariable Long id, @Valid @RequestBody UpdatePaymentRequest req,
+                                       @AuthenticationPrincipal AppUserPrincipal me) {
+        return orderService.updatePayment(id, req, me != null && me.role() == Role.OWNER);
     }
 
     /** POST /api/orders/{id}/cancel – huỷ đơn đã hoàn thành, hoàn kho. Chỉ CHỦ (SecurityConfig – D15). */

@@ -1,6 +1,7 @@
 package vn.edu.hust.qlbh.catalog;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -38,73 +39,158 @@ public class CatalogService {
     private final StockLedger stockLedger;   // của module kho – dùng khi tạo sản phẩm có tồn đầu kỳ
 
     // =====================================================================
+    // QUY TẮC "XOÁ" DANH MỤC (D23) – không xoá thật, chỉ ẨN (active = false), vì dữ liệu cũ còn tham chiếu:
+    //   - Nhóm hàng : KHÔNG cho ẩn khi còn sản phẩm đang kinh doanh (phải chuyển nhóm / ngừng các SP đó trước).
+    //   - Nhà phân phối: CHO ẩn ("ngừng hợp tác"); sản phẩm cũ VẪN GIỮ tên NPP (để biết trước đây lấy hàng ở đâu)
+    //                  và vẫn bán bình thường; chỉ là không chọn được NPP đó cho sản phẩm mới / phiếu nhập mới.
+    //   - Sản phẩm   : cho ngừng kinh doanh; đơn cũ, sổ kho cũ vẫn giữ nguyên; không bán / nhập được nữa.
+    //   - Cả 3 đều KHÔI PHỤC được (POST .../{id}/restore) khi lỡ ẩn nhầm.
+    // =====================================================================
+
+    // =====================================================================
     // 1a. NHÓM HÀNG
     // =====================================================================
 
     /**
-     * Danh sách nhóm hàng đang dùng, sắp theo tên.
+     * Danh sách nhóm hàng, sắp theo tên.
+     *
+     * @param includeInactive true = lấy cả nhóm đã ẩn (để hiện nút "Khôi phục"); false = chỉ nhóm đang dùng
      */
     // @Transactional(readOnly = true): giao dịch CHỈ ĐỌC – nhanh hơn, và JPA không theo dõi thay đổi.
     @Transactional(readOnly = true)
-    public List<CategoryResponse> listCategories() {
-        return categoryRepository.findByActiveTrueOrderByNameAsc().stream().map(CategoryResponse::from).toList();
+    public List<CategoryResponse> listCategories(boolean includeInactive) {
+        List<Category> rows = includeInactive
+                ? categoryRepository.findAllByOrderByActiveDescNameAsc()
+                : categoryRepository.findByActiveTrueOrderByNameAsc();
+        return rows.stream().map(CategoryResponse::from).toList();
     }
 
     /**
      * Thêm (id = null) hoặc sửa (id != null) nhóm hàng.
      *
      * Ví dụ: saveCategory(null, {"name":"Sơn"}) -> tạo nhóm mới "Sơn".
+     *        saveCategory(null, {"name":"sơn "}) khi đã có "Sơn" -> lỗi CATEGORY_NAME_TAKEN
+     *        (so sánh không phân biệt hoa thường – theo cách CSDL so sánh).
      *
-     * @throws ApiException NOT_FOUND (sửa nhóm không tồn tại); DATA_CONFLICT (trùng tên – do CSDL báo)
+     * @throws ApiException NOT_FOUND (sửa nhóm không tồn tại);
+     *                      CATEGORY_NAME_TAKEN (409) – trùng tên một nhóm khác (kể cả nhóm đang ẩn)
      */
     @Transactional
     public CategoryResponse saveCategory(Long id, CategoryRequest req) {
         // Bước 1: Tạo mới hoặc lấy nhóm cũ.
         Category c = id == null ? new Category() : findCategory(id);
-        // Bước 2: Gán dữ liệu.
-        c.setName(req.name().trim());
-        // Bước 3: Lưu. save() với đối tượng mới -> INSERT; đối tượng cũ -> UPDATE.
+        String name = req.name().trim();
+        // Bước 2: Kiểm tra trùng tên TRƯỚC khi lưu để báo lỗi dễ hiểu (CSDL cũng chặn nhưng báo khó đọc).
+        // Optional.filter(...).ifPresent(...): nếu tìm thấy nhóm cùng tên mà KHÁC nhóm đang sửa -> báo lỗi.
+        categoryRepository.findFirstByName(name)
+                .filter(other -> !other.getId().equals(c.getId()))
+                .ifPresent(other -> {
+                    throw new ApiException(HttpStatus.CONFLICT, "CATEGORY_NAME_TAKEN",
+                            "Đã có nhóm hàng tên \"" + other.getName() + "\""
+                                    + (other.isActive() ? "" : " (đang bị ẩn – có thể khôi phục)"));
+                });
+        // Bước 3: Gán dữ liệu và lưu. save() với đối tượng mới -> INSERT; đối tượng cũ -> UPDATE.
+        c.setName(name);
         return CategoryResponse.from(categoryRepository.save(c));
     }
 
     /**
      * "Xoá" nhóm hàng = ẩn đi (active = false). Không xoá thật vì sản phẩm cũ vẫn tham chiếu tới nhóm.
+     *
+     * Ví dụ: nhóm "Gạch" còn 6 sản phẩm đang kinh doanh -> lỗi CATEGORY_IN_USE, báo rõ số sản phẩm.
+     * Lý do chặn: nếu cho ẩn, các sản phẩm đó nằm trong một nhóm "vô hình" – không lọc được, sửa sản phẩm
+     * thì ô chọn nhóm bị trống.
+     *
+     * @throws ApiException NOT_FOUND; CATEGORY_IN_USE (409) – còn sản phẩm đang kinh doanh trong nhóm
      */
     @Transactional
     public void deactivateCategory(Long id) {
+        Category c = findCategory(id);
+        long inUse = productRepository.countByCategoryIdAndActiveTrue(id);
+        if (inUse > 0) {
+            throw new ApiException(HttpStatus.CONFLICT, "CATEGORY_IN_USE",
+                    "Nhóm \"" + c.getName() + "\" còn " + inUse + " sản phẩm đang kinh doanh. "
+                            + "Hãy chuyển các sản phẩm đó sang nhóm khác hoặc ngừng kinh doanh chúng trước.",
+                    Map.of("productCount", inUse));
+        }
         // Dirty checking: đổi trường trên entity đang được theo dõi -> commit thì JPA tự UPDATE, không cần save().
-        findCategory(id).setActive(false);
+        c.setActive(false);
+    }
+
+    /** Khôi phục nhóm hàng đã ẩn. @throws ApiException NOT_FOUND */
+    @Transactional
+    public CategoryResponse restoreCategory(Long id) {
+        Category c = findCategory(id);
+        c.setActive(true);
+        return CategoryResponse.from(c);
     }
 
     // =====================================================================
     // 1b. NHÀ PHÂN PHỐI
     // =====================================================================
 
-    /** Danh sách nhà phân phối đang hợp tác. */
+    /**
+     * Danh sách nhà phân phối.
+     *
+     * @param includeInactive true = lấy cả NPP đã ngừng hợp tác
+     */
     @Transactional(readOnly = true)
-    public List<SupplierResponse> listSuppliers() {
-        return supplierRepository.findByActiveTrueOrderByNameAsc().stream().map(SupplierResponse::from).toList();
+    public List<SupplierResponse> listSuppliers(boolean includeInactive) {
+        List<Supplier> rows = includeInactive
+                ? supplierRepository.findAllByOrderByActiveDescNameAsc()
+                : supplierRepository.findByActiveTrueOrderByNameAsc();
+        return rows.stream().map(SupplierResponse::from).toList();
     }
 
     /**
      * Thêm (id = null) hoặc sửa nhà phân phối.
      *
-     * @throws ApiException NOT_FOUND
+     * @throws ApiException NOT_FOUND; SUPPLIER_NAME_TAKEN (409) – trùng tên một NPP đang hợp tác khác
      */
     @Transactional
     public SupplierResponse saveSupplier(Long id, SupplierRequest req) {
         Supplier s = id == null ? new Supplier() : getSupplier(id);
-        s.setName(req.name().trim());
-        s.setPhone(req.phone());
-        s.setAddress(req.address());
-        s.setNote(req.note());
+        String name = req.name().trim();
+        // Tên NPP không bắt buộc duy nhất trong CSDL (có thể trùng tên NPP cũ đã ngừng),
+        // nhưng hai NPP ĐANG hợp tác trùng tên sẽ gây chọn nhầm -> chặn.
+        supplierRepository.findFirstByNameAndActiveTrue(name)
+                .filter(other -> !other.getId().equals(s.getId()))
+                .ifPresent(other -> {
+                    throw new ApiException(HttpStatus.CONFLICT, "SUPPLIER_NAME_TAKEN",
+                            "Đã có nhà phân phối đang hợp tác tên \"" + other.getName() + "\"");
+                });
+        s.setName(name);
+        s.setPhone(trimToNull(req.phone()));
+        s.setAddress(trimToNull(req.address()));
+        s.setNote(trimToNull(req.note()));
         return SupplierResponse.from(supplierRepository.save(s));
     }
 
-    /** Ngừng hợp tác = ẩn nhà phân phối. */
+    /**
+     * Ngừng hợp tác = ẩn nhà phân phối (xem QUY TẮC ở đầu phần 1).
+     * Sản phẩm đang gắn NPP này KHÔNG bị đổi gì; trả về số sản phẩm đó để giao diện báo cho người dùng.
+     *
+     * @return số sản phẩm đang kinh doanh vẫn ghi NPP này
+     * @throws ApiException NOT_FOUND
+     */
     @Transactional
-    public void deactivateSupplier(Long id) {
+    public long deactivateSupplier(Long id) {
         getSupplier(id).setActive(false);
+        return productRepository.countBySupplierIdAndActiveTrue(id);
+    }
+
+    /** Hợp tác lại với NPP đã ngừng. @throws ApiException NOT_FOUND; SUPPLIER_NAME_TAKEN */
+    @Transactional
+    public SupplierResponse restoreSupplier(Long id) {
+        Supplier s = getSupplier(id);
+        supplierRepository.findFirstByNameAndActiveTrue(s.getName())
+                .filter(other -> !other.getId().equals(s.getId()))
+                .ifPresent(other -> {
+                    throw new ApiException(HttpStatus.CONFLICT, "SUPPLIER_NAME_TAKEN",
+                            "Đang có nhà phân phối khác cùng tên \"" + s.getName() + "\"; đổi tên một trong hai trước");
+                });
+        s.setActive(true);
+        return SupplierResponse.from(s);
     }
 
     // =====================================================================
@@ -114,14 +200,16 @@ public class CatalogService {
     /**
      * Tìm sản phẩm theo tên / mã và nhóm hàng (giải thích chi tiết: ProductRepository.search).
      *
-     * @param q          từ khoá, có thể rỗng
-     * @param categoryId mã nhóm, có thể null
+     * @param q               từ khoá, có thể rỗng
+     * @param categoryId      mã nhóm, có thể null
+     * @param includeInactive true = lấy cả sản phẩm đã ngừng kinh doanh (để khôi phục)
      */
     @Transactional(readOnly = true)
-    public List<ProductResponse> searchProducts(String q, Long categoryId) {
+    public List<ProductResponse> searchProducts(String q, Long categoryId, boolean includeInactive) {
         // Chuỗi rỗng / toàn khoảng trắng -> coi như không lọc (null).
         String keyword = StringUtils.hasText(q) ? q.trim() : null;
-        return productRepository.search(keyword, categoryId).stream().map(ProductResponse::from).toList();
+        return productRepository.search(keyword, categoryId, includeInactive).stream()
+                .map(ProductResponse::from).toList();
     }
 
     /** Chi tiết một sản phẩm. @throws ApiException NOT_FOUND */
@@ -138,11 +226,12 @@ public class CatalogService {
      *
      * Tại sao không gán thẳng stockQty = 10? Vì mọi thay đổi tồn phải có dòng sổ kho (StockLedger).
      *
-     * @throws ApiException NOT_FOUND (nhóm / nhà phân phối không tồn tại); DATA_CONFLICT (trùng mã)
+     * @throws ApiException NOT_FOUND (nhóm / NPP không tồn tại); CATEGORY_INACTIVE / SUPPLIER_INACTIVE (400);
+     *                      PRODUCT_CODE_TAKEN (409)
      */
     @Transactional
     public ProductResponse createProduct(ProductRequest req) {
-        // Bước 1: Tạo đối tượng và chép dữ liệu từ request.
+        // Bước 1: Tạo đối tượng và chép dữ liệu từ request (có kiểm tra).
         Product p = new Product();
         apply(p, req);
         // Bước 2: Lưu để có id (cần id trước khi ghi sổ kho).
@@ -158,6 +247,7 @@ public class CatalogService {
     /**
      * Sửa thông tin sản phẩm (tên, giá, nhóm, ngưỡng…).
      * KHÔNG sửa tồn kho ở đây – muốn đổi tồn phải nhập hàng hoặc kiểm kê (để có sổ kho).
+     * Giữ nguyên nhóm / NPP cũ dù chúng đã bị ẩn thì vẫn được (xem apply).
      */
     @Transactional
     public ProductResponse updateProduct(Long id, ProductRequest req) {
@@ -173,18 +263,69 @@ public class CatalogService {
     }
 
     /**
-     * Chép dữ liệu từ request vào entity (dùng chung cho thêm và sửa).
+     * Kinh doanh lại sản phẩm đã ngừng.
+     *
+     * @throws ApiException NOT_FOUND; CATEGORY_INACTIVE (400) – nhóm của sản phẩm đang bị ẩn, khôi phục nhóm trước
+     */
+    @Transactional
+    public ProductResponse restoreProduct(Long id) {
+        Product p = findProduct(id);
+        if (!p.getCategory().isActive()) {
+            throw ApiException.badRequest("CATEGORY_INACTIVE",
+                    "Nhóm \"" + p.getCategory().getName() + "\" của sản phẩm đang bị ẩn. Khôi phục nhóm hàng trước.");
+        }
+        p.setActive(true);
+        return ProductResponse.from(p);
+    }
+
+    /**
+     * Chép dữ liệu từ request vào entity (dùng chung cho thêm và sửa) – có kiểm tra nghiệp vụ:
+     *   - Mã sản phẩm không trùng sản phẩm khác (kể cả sản phẩm đã ngừng kinh doanh).
+     *   - Nhóm hàng / NPP đã ẩn: KHÔNG được chọn mới; nhưng nếu sản phẩm ĐANG gắn sẵn nhóm / NPP đó
+     *     (sửa giá, giữ nguyên NPP cũ) thì vẫn cho lưu – để sửa sản phẩm không bị bắt đổi NPP.
      * "private": chỉ dùng trong class này.
      */
     private void apply(Product p, ProductRequest req) {
-        p.setCode(StringUtils.hasText(req.code()) ? req.code().trim() : null);   // mã rỗng -> null (tránh trùng "")
+        // Bước 1: Mã sản phẩm – rỗng -> null (tránh trùng chuỗi ""), kiểm tra trùng.
+        String code = StringUtils.hasText(req.code()) ? req.code().trim() : null;
+        if (code != null) {
+            productRepository.findFirstByCode(code)
+                    .filter(other -> !other.getId().equals(p.getId()))
+                    .ifPresent(other -> {
+                        throw new ApiException(HttpStatus.CONFLICT, "PRODUCT_CODE_TAKEN",
+                                "Mã \"" + code + "\" đã dùng cho sản phẩm \"" + other.getName() + "\""
+                                        + (other.isActive() ? "" : " (đã ngừng kinh doanh)"));
+                    });
+        }
+        // Bước 2: Nhóm hàng.
+        Category category = findCategory(req.categoryId());
+        boolean sameCategory = p.getCategory() != null && p.getCategory().getId().equals(category.getId());
+        if (!category.isActive() && !sameCategory) {
+            throw ApiException.badRequest("CATEGORY_INACTIVE",
+                    "Nhóm hàng \"" + category.getName() + "\" đang bị ẩn, không chọn được");
+        }
+        // Bước 3: Nhà phân phối (không bắt buộc).
+        Supplier supplier = req.supplierId() == null ? null : getSupplier(req.supplierId());
+        boolean sameSupplier = supplier != null && p.getSupplier() != null
+                && p.getSupplier().getId().equals(supplier.getId());
+        if (supplier != null && !supplier.isActive() && !sameSupplier) {
+            throw ApiException.badRequest("SUPPLIER_INACTIVE",
+                    "Nhà phân phối \"" + supplier.getName() + "\" đã ngừng hợp tác, không chọn được");
+        }
+        // Bước 4: Gán dữ liệu.
+        p.setCode(code);
         p.setName(req.name().trim());
-        p.setCategory(findCategory(req.categoryId()));
-        p.setSupplier(req.supplierId() == null ? null : getSupplier(req.supplierId()));
+        p.setCategory(category);
+        p.setSupplier(supplier);
         p.setUnit(req.unit().trim());
         p.setSalePrice(Money.round(req.salePrice()));
         p.setCostPrice(Money.round(req.costPrice()));
         p.setLowStockThreshold(Money.nz(req.lowStockThreshold()));
+    }
+
+    /** "  abc " -> "abc"; "   " hoặc null -> null. */
+    private static String trimToNull(String s) {
+        return StringUtils.hasText(s) ? s.trim() : null;
     }
 
     // =====================================================================
@@ -243,6 +384,21 @@ public class CatalogService {
      *
      * @throws ApiException NOT_FOUND
      */
+    /**
+     * Lấy nhà phân phối ĐANG HỢP TÁC – dùng khi tạo phiếu nhập mới (module kho).
+     *
+     * @throws ApiException NOT_FOUND; SUPPLIER_INACTIVE (400) – NPP đã ngừng hợp tác
+     */
+    @Transactional(readOnly = true)
+    public Supplier getActiveSupplier(Long id) {
+        Supplier s = getSupplier(id);
+        if (!s.isActive()) {
+            throw ApiException.badRequest("SUPPLIER_INACTIVE",
+                    "Nhà phân phối \"" + s.getName() + "\" đã ngừng hợp tác. Khôi phục NPP hoặc chọn NPP khác.");
+        }
+        return s;
+    }
+
     @Transactional(readOnly = true)
     public Supplier getSupplier(Long id) {
         return supplierRepository.findById(id).orElseThrow(() -> ApiException.notFound("Nhà phân phối", id));

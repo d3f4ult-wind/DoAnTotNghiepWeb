@@ -2,6 +2,8 @@ package vn.edu.hust.qlbh.sales;
 
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -67,6 +69,15 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, Long> {
      */
     @EntityGraph(attributePaths = {"seller", "items"})
     Optional<SalesOrder> findWithItemsById(Long id);
+
+    /**
+     * Đọc một đơn VÀ KHOÁ dòng đơn (SELECT ... FOR UPDATE) tới khi transaction kết thúc.
+     * Dùng cho huỷ đơn / thu nợ: hai yêu cầu cùng lúc trên một đơn sẽ chạy LẦN LƯỢT, không chồng nhau.
+     * Danh sách món (items) được nạp sau, khi truy cập, trong cùng transaction.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from SalesOrder o where o.id = :id")
+    Optional<SalesOrder> findByIdForUpdate(@Param("id") Long id);
 
     /**
      * Doanh thu theo NGÀY, chỉ tính đơn đã hoàn thành (không tính đơn huỷ).

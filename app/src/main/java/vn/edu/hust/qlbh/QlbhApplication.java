@@ -5,6 +5,8 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 
+import java.util.TimeZone;
+
 /**
  * ĐIỂM KHỞI ĐỘNG của toàn bộ ứng dụng (chạy hàm main bên dưới là ứng dụng chạy).
  *
@@ -38,6 +40,10 @@ public class QlbhApplication {
      * @param args tham số dòng lệnh (ví dụ --spring.profiles.active=demo), Spring tự đọc
      */
     public static void main(String[] args) {
+        // Đặt múi giờ Việt Nam cho toàn ứng dụng TRƯỚC khi Spring chạy (D22).
+        // Lý do: LocalDateTime.now() / LocalDate.now() dùng múi giờ của MÁY CHỦ. Máy chủ cloud thường để UTC
+        // -> đơn bán lúc 6 giờ sáng sẽ bị ghi vào NGÀY HÔM TRƯỚC, báo cáo doanh thu theo ngày bị lệch.
+        TimeZone.setDefault(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"));
         // Khởi động Spring: tạo mọi đối tượng, chạy Flyway tạo bảng, bật web server ở cổng 8080.
         SpringApplication.run(QlbhApplication.class, args);
     }

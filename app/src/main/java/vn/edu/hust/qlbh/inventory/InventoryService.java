@@ -7,6 +7,7 @@ import vn.edu.hust.qlbh.catalog.CatalogDtos.ProductResponse;
 import vn.edu.hust.qlbh.catalog.CatalogService;
 import vn.edu.hust.qlbh.catalog.Product;
 import vn.edu.hust.qlbh.common.ApiException;
+import vn.edu.hust.qlbh.common.Limits;
 import vn.edu.hust.qlbh.common.Money;
 import vn.edu.hust.qlbh.inventory.InventoryDtos.*;
 
@@ -61,13 +62,20 @@ public class InventoryService {
         receipt.setReceiptDate(LocalDateTime.now());
         receipt.setNote(req.note());
         if (req.supplierId() != null) {
-            receipt.setSupplier(catalogService.getSupplier(req.supplierId()));
+            // Chỉ nhận NPP đang hợp tác (NPP đã ẩn -> lỗi SUPPLIER_INACTIVE).
+            receipt.setSupplier(catalogService.getActiveSupplier(req.supplierId()));
         }
 
         // Bước 3: Tạo từng dòng và cộng dồn tổng tiền.
         BigDecimal total = BigDecimal.ZERO;
         for (CreateReceiptRequest.Item i : req.items()) {
             Product p = products.get(i.productId());
+            // Sản phẩm đã ngừng kinh doanh thì không nhập thêm (muốn nhập: "Kinh doanh lại" trước).
+            if (!p.isActive()) {
+                throw ApiException.badRequest("PRODUCT_INACTIVE",
+                        "Sản phẩm \"" + p.getName() + "\" đã ngừng kinh doanh, không nhập hàng được. "
+                                + "Kinh doanh lại sản phẩm trước nếu cần.");
+            }
             StockReceiptItem item = new StockReceiptItem();
             item.setProduct(p);
             item.setQuantity(i.quantity());
@@ -76,6 +84,11 @@ public class InventoryService {
             item.setLineTotal(Money.round(i.costPrice().multiply(i.quantity())));
             receipt.addItem(item);
             total = total.add(item.getLineTotal());
+        }
+        // Chặn phiếu quá lớn (gõ nhầm thêm vài số 0) – tránh tràn cột tiền trong CSDL.
+        if (total.compareTo(Limits.MAX_DOCUMENT_TOTAL) > 0) {
+            throw ApiException.badRequest("RECEIPT_TOO_LARGE",
+                    "Tổng tiền phiếu nhập quá lớn (" + total.toPlainString() + " đ). Kiểm tra lại số lượng / giá nhập.");
         }
         receipt.setTotalAmount(total);
 
