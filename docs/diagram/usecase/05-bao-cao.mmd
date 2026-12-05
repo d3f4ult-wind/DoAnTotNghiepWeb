@@ -1,0 +1,22 @@
+%% USE CASE – PHÂN HỆ BÁO CÁO (chỉ Chủ cửa hàng – D15). Cập nhật 03/12/2026.
+flowchart LR
+    CHU["Chủ cửa hàng"]
+
+    subgraph HT["Phân hệ Báo cáo"]
+        DT(["Xem doanh thu theo ngày / tuần / tháng"])
+        BCH(["Xem hàng bán chạy<br/>theo số lượng / doanh thu"])
+        BCM(["Xem hàng bán chậm<br/>mặc định 30 ngày"])
+        LN(["Xem lợi nhuận gộp<br/>(mở rộng – SV đề xuất)"])
+        KY(["Chọn kỳ báo cáo"])
+        XL(["Xuất sổ doanh thu Excel<br/>mẫu S1a-HKD"])
+    end
+
+    CHU --- DT
+    CHU --- BCH
+    CHU --- BCM
+    CHU --- LN
+
+    DT -.->|"«include»"| KY
+    BCH -.->|"«include»"| KY
+    LN -.->|"«include»"| KY
+    XL -.->|"«extend»"| DT

@@ -1,0 +1,51 @@
+%% USE CASE – PHÂN HỆ BÁN HÀNG (D18: đơn nháp chỉ nằm trên màn hình -> xác nhận kèm thanh toán).
+%% "Kiểm tra / Trừ / Hoàn tồn kho" không nối tác nhân: chỉ được gọi qua «include». Cập nhật 03/12/2026.
+flowchart LR
+    NV["Nhân viên"]
+    CHU["Chủ cửa hàng"]
+    CHU -->|"«tổng quát hoá»"| NV
+
+    subgraph HT["Phân hệ Bán hàng"]
+        TAO(["Tạo đơn nháp"])
+        THEM(["Thêm sản phẩm vào đơn"])
+        XTON(["Xem tồn kho khi thêm"])
+        SUA(["Sửa số lượng / xoá sản phẩm trong đơn"])
+        GIAM(["Giảm giá / sửa giá bán"])
+        TINH(["Tính tổng tiền"])
+        TTK(["Nhập thông tin khách, ghi chú"])
+        HUYNHAP(["Huỷ đơn nháp"])
+        XN(["Xác nhận đơn<br/>người bán = người đang dùng"])
+        KT(["Kiểm tra tồn kho"])
+        THIEU(["Cảnh báo không đủ hàng:<br/>sửa đơn hoặc vẫn bán"])
+        TT(["Thanh toán: tiền mặt / chuyển khoản,<br/>trả đủ / đặt cọc / nợ"])
+        TRU(["Trừ tồn kho"])
+        DS(["Xem lịch sử đơn"])
+        LOC(["Lọc theo ngày, người bán,<br/>đơn còn nợ, sản phẩm"])
+        CT(["Xem chi tiết đơn"])
+        THUNO(["Thu nợ / thu tiền còn lại"])
+        HUY(["Huỷ đơn đã hoàn thành"])
+        HOAN(["Hoàn tồn kho"])
+    end
+
+    NV --- TAO
+    NV --- THEM
+    NV --- SUA
+    NV --- TTK
+    NV --- HUYNHAP
+    NV --- XN
+    NV --- DS
+    NV --- CT
+    NV --- THUNO
+    CHU --- HUY
+
+    THEM -.->|"«include»"| XTON
+    THEM -.->|"«include»"| TINH
+    SUA -.->|"«include»"| TINH
+    GIAM -.->|"«extend»"| SUA
+    XN -.->|"«include»"| KT
+    XN -.->|"«include»"| TT
+    XN -.->|"«include»"| TRU
+    THIEU -.->|"«extend»"| XN
+    LOC -.->|"«extend»"| DS
+    THUNO -.->|"«extend»"| CT
+    HUY -.->|"«include»"| HOAN

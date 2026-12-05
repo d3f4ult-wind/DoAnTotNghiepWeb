@@ -21,11 +21,11 @@ Chi tiết yêu cầu: [`docs/requirements.md`](docs/requirements.md). Lý do c�
 
 | Bạn là… | Đọc theo thứ tự |
 |---|---|
-| **Người mới nhận dự án** | README (file này) → `docs/requirements.md` → `docs/decisions.md` → `docs/design/` (sơ đồ) → code theo mục 4 và 5 bên dưới |
+| **Người mới nhận dự án** | README (file này) → `docs/requirements.md` → `docs/decisions.md` → `docs/diagram/` (sơ đồ) → code theo mục 4 và 5 bên dưới |
 | **Muốn biết tiến độ** | `PLAN.md` (checklist + nhật ký từng buổi) |
 | **AI (Claude, Codex…)** | `AGENTS.md` (luật, quy ước) → `PLAN.md` |
 | **Người làm frontend** | `docs/frontendInstruction.md` (đủ để làm, không cần đọc code Java) |
-| **Giảng viên / hội đồng** | README → `docs/design/` → chạy thử theo mục 6 |
+| **Giảng viên / hội đồng** | README → `docs/diagram/` → chạy thử theo mục 6 |
 
 ---
 
@@ -43,14 +43,15 @@ E:\DoAnTotNghiepWeb\
 ├── .gitattributes             ← Chuẩn hoá xuống dòng (mvnw luôn LF, *.cmd luôn CRLF)
 │
 ├── docs\                      ← TÀI LIỆU (phục vụ báo cáo đồ án)
-│   ├── requirements.md        ← Yêu cầu chức năng F01–F18, phi chức năng N01–N06, ghi rõ nguồn (khách / phiếu / SV đề xuất)
-│   ├── decisions.md           ← Các quyết định thiết kế D01–D19 + lý do (dùng để trả lời phản biện)
+│   ├── requirements.md        ← Yêu cầu chức năng F01–F19, phi chức năng N01–N06, ghi rõ nguồn (khách / phiếu / SV đề xuất)
+│   ├── decisions.md           ← Các quyết định thiết kế D01–D21 + lý do (dùng để trả lời phản biện)
 │   ├── frontendInstruction.md ← DÀNH CHO NGƯỜI LÀM FRONTEND: mô tả mọi API, luồng màn hình, quy ước giao diện
-│   ├── design\                ← TẤT CẢ BIỂU ĐỒ + đặc tả thiết kế
+│   ├── diagram\               ← BIỂU ĐỒ MỚI NHẤT dạng Mermaid (ERD, 6 Use Case, 8 Sequence) – copy dán vào draw.io, xem README trong đó
+│   ├── design\                ← Biểu đồ cũ + đặc tả thiết kế
 │   │   ├── usecase.drawio     ← Use Case do SV vẽ (draw.io, 5 trang) – BẢN CHÍNH
 │   │   ├── FixUseCase.md      ← Hướng dẫn sửa usecase.drawio theo các quyết định D15–D18
 │   │   ├── usecase.puml/.png  ← Use Case tổng quát bản nháp của AI (PlantUML) – chỉ để tham khảo
-│   │   ├── erd.puml/.png      ← Sơ đồ quan hệ thực thể (ERD) của CSDL
+│   │   ├── erd.puml/.png      ← ERD bản cũ (trước D15) – dùng docs\diagram\erd.mmd
 │   │   └── database.md        ← Đặc tả từng bảng, ràng buộc, cách bảo đảm nhất quán khi bán hàng
 │   └── survey\                ← Tài liệu gốc: bản tổng hợp phỏng vấn khách hàng, phiếu giao nhiệm vụ
 │

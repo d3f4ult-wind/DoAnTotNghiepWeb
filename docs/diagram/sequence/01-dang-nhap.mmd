@@ -1,0 +1,35 @@
+%% SEQUENCE – ĐĂNG NHẬP (F01). Đăng nhập bằng form + cookie phiên, ghi nhớ 30 ngày (Spring Security).
+%% Cập nhật 03/12/2026.
+sequenceDiagram
+    autonumber
+    actor U as Người dùng
+    participant FE as Giao diện web<br/>(login.html)
+    participant SEC as Spring Security<br/>(SecurityConfig)
+    participant UDS as DbUserDetailsService
+    participant DB as CSDL MySQL
+
+    U->>FE: Nhập tên đăng nhập, mật khẩu,<br/>tick "Ghi nhớ đăng nhập"
+    FE->>SEC: GET /api/csrf
+    SEC-->>FE: CSRF token
+    FE->>SEC: POST /login (form + CSRF token)
+    activate SEC
+    SEC->>UDS: loadUserByUsername(username)
+    UDS->>DB: SELECT app_user WHERE username = ?
+    DB-->>UDS: Tài khoản (mật khẩu băm, vai trò, active)
+    UDS-->>SEC: AppUserPrincipal
+    SEC->>SEC: So khớp mật khẩu với bản băm bcrypt,<br/>kiểm tra active
+    alt Đúng mật khẩu và tài khoản đang hoạt động
+        SEC->>SEC: Tạo phiên, lưu người đăng nhập,<br/>tạo cookie ghi nhớ 30 ngày nếu có tick
+        SEC-->>FE: 302 chuyển tới / (kèm cookie phiên)
+        FE->>SEC: GET /api/me
+        SEC-->>FE: userId, displayName, role, sellerId
+        alt role = ADMIN
+            FE-->>U: Mở trang Quản lý tài khoản
+        else role = OWNER / STAFF
+            FE-->>U: Mở màn hình Bán hàng,<br/>ẩn chức năng theo vai trò
+        end
+    else Sai mật khẩu hoặc tài khoản bị khoá
+        SEC-->>FE: 302 chuyển tới /login.html?error
+        FE-->>U: Báo "Sai tên đăng nhập hoặc mật khẩu"
+    end
+    deactivate SEC

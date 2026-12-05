@@ -1,0 +1,38 @@
+%% SEQUENCE – TẠO PHIẾU NHẬP HÀNG (F09 – D17). Cộng tồn + cập nhật giá nhập trong một transaction.
+%% Cập nhật 03/12/2026.
+sequenceDiagram
+    autonumber
+    actor U as Nhân viên / Chủ
+    participant FE as Giao diện web<br/>(inventory.html, inventory.js)
+    participant C as InventoryController
+    participant S as InventoryService
+    participant CAT as CatalogService
+    participant L as StockLedger
+    participant DB as CSDL MySQL
+
+    U->>FE: Chọn nhà phân phối, thêm sản phẩm,<br/>nhập số lượng và giá nhập
+    U->>FE: Bấm "Lưu phiếu nhập"
+    FE->>C: POST /api/inventory/receipts {supplierId, note, items}
+    activate C
+    C->>S: createReceipt(request)
+    activate S
+    rect rgb(235, 245, 255)
+        Note over S,DB: Transaction
+        S->>CAT: lockProductsForUpdate(các productId)
+        CAT->>DB: SELECT ... FOR UPDATE
+        DB-->>CAT: Các sản phẩm
+        CAT-->>S: Map productId -> Product
+        S->>S: Tạo phiếu, tính thành tiền từng dòng và tổng tiền
+        S->>DB: INSERT stock_receipt, stock_receipt_item
+        S->>S: Sinh mã phiếu PNyyMMdd-xxxxx
+        loop Mỗi dòng
+            S->>L: record(sản phẩm, RECEIPT, +số lượng, mã phiếu)
+            L->>DB: UPDATE product.stock_qty<br/>INSERT stock_movement
+            S->>S: Cập nhật giá nhập mới cho sản phẩm
+        end
+    end
+    S-->>C: ReceiptResponse
+    deactivate S
+    C-->>FE: 201 Created (mã phiếu, tổng tiền)
+    deactivate C
+    FE-->>U: "Đã lưu phiếu nhập PN..."

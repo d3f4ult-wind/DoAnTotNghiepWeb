@@ -1,0 +1,49 @@
+%% USE CASE – PHÂN HỆ TÀI KHOẢN & ĐĂNG NHẬP (D15). Cập nhật 03/12/2026.
+%% Nét liền không mũi tên = tác nhân thực hiện use case.
+%% «include»: mũi tên từ use case gốc -> use case luôn được thực hiện kèm.
+%% «extend»: mũi tên từ use case mở rộng -> use case gốc (chỉ xảy ra khi có điều kiện).
+flowchart LR
+    ADMIN["Quản trị viên"]
+    NV["Nhân viên"]
+    CHU["Chủ cửa hàng"]
+    CHU -->|"«tổng quát hoá»"| NV
+
+    subgraph HT["Phân hệ Tài khoản & đăng nhập"]
+        DN(["Đăng nhập"])
+        XT(["Xác thực người dùng"])
+        GN(["Ghi nhớ đăng nhập 30 ngày"])
+        DX(["Đăng xuất"])
+        DOI(["Đổi người nhanh bằng PIN"])
+        KTPIN(["Kiểm tra PIN"])
+        KHOAPIN(["Khoá đổi người 5 phút khi sai PIN 5 lần"])
+        DMK(["Đổi mật khẩu của mình"])
+        DPIN(["Đổi PIN của mình"])
+        XDS(["Xem danh sách tài khoản"])
+        TAO(["Tạo tài khoản và chọn vai trò"])
+        TNB(["Tạo người bán cùng tên"])
+        SUA(["Sửa tên hiển thị / vai trò"])
+        KHOA(["Khoá / mở khoá tài khoản"])
+        RMK(["Đặt lại mật khẩu"])
+        RPIN(["Đặt lại PIN"])
+    end
+
+    ADMIN --- DN
+    ADMIN --- DX
+    ADMIN --- DMK
+    ADMIN --- XDS
+    ADMIN --- TAO
+    ADMIN --- SUA
+    ADMIN --- KHOA
+    ADMIN --- RMK
+    ADMIN --- RPIN
+    NV --- DN
+    NV --- DX
+    NV --- DOI
+    NV --- DMK
+    NV --- DPIN
+
+    DN -.->|"«include»"| XT
+    GN -.->|"«extend»"| DN
+    DOI -.->|"«include»"| KTPIN
+    KHOAPIN -.->|"«extend»"| KTPIN
+    TAO -.->|"«include»"| TNB

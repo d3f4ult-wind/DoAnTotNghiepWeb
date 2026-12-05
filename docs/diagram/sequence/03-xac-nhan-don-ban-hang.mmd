@@ -1,0 +1,47 @@
+%% SEQUENCE – XÁC NHẬN ĐƠN BÁN HÀNG KÈM THANH TOÁN (F07, F08 – D09, D10, D11, D18). Cập nhật 03/12/2026.
+%% Đơn nháp chỉ nằm trên màn hình; bấm "Xác nhận" mới gọi API.
+%% Toàn bộ phần trong khối "Transaction" chạy trong MỘT giao dịch CSDL: lỗi ở bất kỳ bước nào thì huỷ hết.
+sequenceDiagram
+    autonumber
+    actor U as Nhân viên / Chủ
+    participant FE as Giao diện web<br/>(index.html, sale.js)
+    participant C as OrderController
+    participant S as OrderService
+    participant CAT as CatalogService
+    participant L as StockLedger
+    participant DB as CSDL MySQL
+
+    U->>FE: Tìm và thêm sản phẩm vào giỏ (đơn nháp),<br/>sửa số lượng / giá, nhập giảm giá
+    FE-->>U: Hiện tồn kho từng món, tự tính tổng tiền
+    U->>FE: Bấm "Xác nhận đơn", chọn tiền mặt / chuyển khoản,<br/>nhập số tiền khách trả
+    FE->>C: POST /api/orders {items, discountAmount,<br/>paymentMethod, paidAmount, allowNegativeStock}
+    activate C
+    C->>S: create(request, sellerId của người đang dùng)
+    activate S
+    rect rgb(235, 245, 255)
+        Note over S,DB: Transaction (@Transactional)
+        S->>CAT: lockProductsForUpdate(các productId)
+        CAT->>DB: SELECT ... FROM product WHERE id IN (...)<br/>ORDER BY id FOR UPDATE
+        DB-->>CAT: Các sản phẩm (đã khoá dòng)
+        CAT-->>S: Map productId -> Product
+        S->>S: Kiểm tra còn kinh doanh, so tồn với số lượng cần
+        alt Thiếu hàng và chưa chọn "Vẫn bán"
+            S-->>C: InsufficientStockException (danh sách thiếu)
+            C-->>FE: 409 INSUFFICIENT_STOCK
+            FE-->>U: Bảng "Sản phẩm – Cần – Còn":<br/>[Quay lại sửa đơn] hoặc [Vẫn bán]
+        else Đủ hàng hoặc người bán chọn "Vẫn bán"
+            S->>S: Tạo đơn, chụp giá bán / giá vốn từng món,<br/>tính tiền hàng, giảm giá, tổng tiền
+            S->>S: Xác định trạng thái thanh toán:<br/>trả đủ (PAID) / đặt cọc (PARTIAL) / nợ (UNPAID)
+            S->>DB: INSERT sales_order, sales_order_item
+            S->>S: Sinh mã đơn HDyyMMdd-xxxxx
+            loop Mỗi món trong đơn
+                S->>L: record(sản phẩm, SALE, -số lượng, mã đơn)
+                L->>DB: UPDATE product.stock_qty<br/>INSERT stock_movement
+            end
+            S-->>C: OrderResponse
+            C-->>FE: 201 Created (mã đơn, còn nợ)
+            FE-->>U: "Đã lưu đơn HD...", xoá giỏ hàng
+        end
+    end
+    deactivate S
+    deactivate C

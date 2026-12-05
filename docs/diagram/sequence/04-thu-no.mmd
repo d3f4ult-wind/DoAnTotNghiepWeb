@@ -1,0 +1,39 @@
+%% SEQUENCE – THU NỢ / THU TIỀN CÒN LẠI (F10). Gửi TỔNG số đã trả, không gửi số trả thêm. Cập nhật 03/12/2026.
+sequenceDiagram
+    autonumber
+    actor U as Nhân viên / Chủ
+    participant FE as Giao diện web<br/>(orders.html, orders.js)
+    participant C as OrderController
+    participant S as OrderService
+    participant DB as CSDL MySQL
+
+    U->>FE: Bấm "Đơn còn nợ"
+    FE->>C: GET /api/orders?unpaidOnly=true&from=&to=
+    C->>S: search(...)
+    S->>DB: SELECT sales_order (chưa trả đủ, chưa huỷ)
+    DB-->>S: Danh sách đơn
+    S-->>C: Danh sách
+    C-->>FE: [OrderSummary]
+    U->>FE: Mở đơn, bấm "Thu tiền", nhập số tiền trả thêm
+    FE->>FE: Tổng đã trả mới = đã trả cũ + số trả thêm
+    FE->>C: PATCH /api/orders/{id}/payment {paidAmount: tổng mới}
+    activate C
+    C->>S: updatePayment(id, request)
+    activate S
+    S->>DB: SELECT sales_order WHERE id = ?
+    DB-->>S: Đơn hàng
+    alt Đơn đã huỷ
+        S-->>C: Lỗi ORDER_CANCELLED
+        C-->>FE: 400 ORDER_CANCELLED
+    else Tổng đã trả lớn hơn tổng đơn
+        S-->>C: Lỗi INVALID_PAYMENT
+        C-->>FE: 400 INVALID_PAYMENT
+    else Hợp lệ
+        S->>S: Cập nhật paidAmount,<br/>tính lại trạng thái PAID / PARTIAL / UNPAID
+        S->>DB: UPDATE sales_order
+        S-->>C: OrderResponse
+        C-->>FE: 200 đơn sau khi thu
+        FE-->>U: "Đã thu thêm ...", cập nhật số còn nợ
+    end
+    deactivate S
+    deactivate C

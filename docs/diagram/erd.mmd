@@ -1,0 +1,121 @@
+%% ERD – CSDL quản lý bán hàng & tồn kho (MySQL 8)
+%% Nguồn: db/migration/V1__init_schema.sql + V2__roles_and_pin.sql (D15). Cập nhật 03/12/2026.
+%% PK = khoá chính, FK = khoá ngoại, UK = duy nhất. Tiền: DECIMAL(15,0) VND; số lượng: DECIMAL(12,2).
+erDiagram
+    APP_USER {
+        bigint id PK
+        varchar username UK "tên đăng nhập"
+        varchar display_name "tên hiển thị"
+        varchar password_hash "mật khẩu băm bcrypt"
+        varchar role "ADMIN / OWNER / STAFF"
+        varchar pin_hash "PIN băm, NULL với ADMIN"
+        boolean active "khoá thay cho xoá"
+        bigint seller_id FK,UK "NULL với ADMIN"
+        datetime created_at
+    }
+    APP_SETTING {
+        varchar setting_key PK
+        varchar setting_value
+    }
+    SELLER {
+        bigint id PK
+        varchar name UK "tên ghi trên đơn"
+        boolean active
+    }
+    CATEGORY {
+        bigint id PK
+        varchar name UK "nhóm hàng"
+        boolean active
+    }
+    SUPPLIER {
+        bigint id PK
+        varchar name "nhà phân phối"
+        varchar phone
+        varchar address
+        varchar note
+        boolean active
+    }
+    PRODUCT {
+        bigint id PK
+        varchar code UK "mã sản phẩm"
+        varchar name
+        bigint category_id FK
+        bigint supplier_id FK "có thể NULL"
+        varchar unit "đơn vị tính cố định"
+        decimal sale_price "giá bán"
+        decimal cost_price "giá nhập gần nhất"
+        decimal stock_qty "tồn kho hiện tại"
+        decimal low_stock_threshold "ngưỡng sắp hết"
+        boolean active "ngừng kinh doanh = false"
+        datetime created_at
+        datetime updated_at
+    }
+    SALES_ORDER {
+        bigint id PK
+        varchar code UK "HDyyMMdd-xxxxx"
+        datetime order_date
+        bigint seller_id FK "người bán = người đang dùng"
+        varchar customer_name
+        varchar customer_phone
+        decimal subtotal "tiền hàng"
+        decimal discount_amount "giảm giá tổng đơn"
+        decimal total_amount "phải trả"
+        varchar payment_method "CASH / TRANSFER"
+        varchar payment_status "PAID / PARTIAL / UNPAID"
+        decimal paid_amount "tổng đã trả"
+        varchar note
+        varchar status "COMPLETED / CANCELLED"
+        datetime created_at
+        datetime cancelled_at
+    }
+    SALES_ORDER_ITEM {
+        bigint id PK
+        bigint order_id FK
+        bigint product_id FK
+        varchar product_name "bản chụp lúc bán"
+        varchar unit "bản chụp lúc bán"
+        decimal quantity
+        decimal list_price "giá niêm yết lúc bán"
+        decimal unit_price "giá bán thực tế"
+        decimal cost_price "giá vốn lúc bán"
+        decimal line_total
+    }
+    STOCK_RECEIPT {
+        bigint id PK
+        varchar code UK "PNyyMMdd-xxxxx"
+        datetime receipt_date
+        bigint supplier_id FK "có thể NULL"
+        varchar note
+        decimal total_amount
+        datetime created_at
+    }
+    STOCK_RECEIPT_ITEM {
+        bigint id PK
+        bigint receipt_id FK
+        bigint product_id FK
+        decimal quantity
+        decimal cost_price "giá nhập"
+        decimal line_total
+    }
+    STOCK_MOVEMENT {
+        bigint id PK
+        bigint product_id FK
+        varchar movement_type "OPENING / SALE / CANCEL_SALE / RECEIPT / ADJUSTMENT"
+        decimal quantity_change "+ nhập, - xuất"
+        decimal stock_after "tồn sau biến động"
+        varchar ref_type "SALES_ORDER / STOCK_RECEIPT"
+        bigint ref_id "id chứng từ gốc"
+        varchar note
+        datetime created_at
+    }
+
+    SELLER |o--o| APP_USER : "gắn với tài khoản"
+    SELLER ||--o{ SALES_ORDER : "bán"
+    SALES_ORDER ||--|{ SALES_ORDER_ITEM : "gồm"
+    PRODUCT ||--o{ SALES_ORDER_ITEM : "được bán trong"
+    CATEGORY ||--o{ PRODUCT : "phân loại"
+    SUPPLIER |o--o{ PRODUCT : "cung cấp"
+    SUPPLIER |o--o{ STOCK_RECEIPT : "giao hàng"
+    STOCK_RECEIPT ||--|{ STOCK_RECEIPT_ITEM : "gồm"
+    PRODUCT ||--o{ STOCK_RECEIPT_ITEM : "được nhập trong"
+    PRODUCT ||--o{ STOCK_MOVEMENT : "có lịch sử"

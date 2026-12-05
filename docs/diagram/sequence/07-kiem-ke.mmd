@@ -1,0 +1,40 @@
+%% SEQUENCE – KIỂM KÊ, ĐIỀU CHỈNH TỒN KHO (F17 – chỉ Chủ cửa hàng). Cập nhật 03/12/2026.
+sequenceDiagram
+    autonumber
+    actor U as Chủ cửa hàng
+    participant FE as Giao diện web<br/>(inventory.js)
+    participant C as InventoryController
+    participant S as InventoryService
+    participant CAT as CatalogService
+    participant L as StockLedger
+    participant DB as CSDL MySQL
+
+    U->>FE: Chọn sản phẩm, nhập số đếm thực tế, ghi chú
+    FE-->>U: Xem trước chênh lệch so với tồn hệ thống
+    U->>FE: Bấm "Lưu kiểm kê"
+    FE->>C: POST /api/inventory/adjustments {productId, actualQty, note}
+    activate C
+    C->>S: adjust(request)
+    activate S
+    rect rgb(235, 245, 255)
+        Note over S,DB: Transaction
+        S->>CAT: lockProductsForUpdate([productId])
+        CAT->>DB: SELECT ... FOR UPDATE
+        DB-->>CAT: Sản phẩm
+        CAT-->>S: Product
+        S->>S: Chênh lệch = số thực tế - tồn hệ thống
+        alt Chênh lệch = 0
+            S-->>C: Lỗi NO_CHANGE
+            C-->>FE: 400 NO_CHANGE
+            FE-->>U: "Không cần điều chỉnh"
+        else Có chênh lệch
+            S->>L: record(sản phẩm, ADJUSTMENT, chênh lệch, ghi chú)
+            L->>DB: UPDATE product.stock_qty<br/>INSERT stock_movement
+            L-->>S: Dòng sổ kho
+            S-->>C: MovementResponse
+            C-->>FE: 200 (tồn mới)
+            FE-->>U: "Đã lưu kiểm kê. Tồn mới: ..."
+        end
+    end
+    deactivate S
+    deactivate C

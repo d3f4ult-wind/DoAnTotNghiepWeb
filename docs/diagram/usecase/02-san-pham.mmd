@@ -1,0 +1,34 @@
+%% USE CASE – PHÂN HỆ SẢN PHẨM & DANH MỤC (D16: không có biến thể; không xoá cứng, chỉ ngừng kinh doanh).
+%% Cập nhật 03/12/2026.
+flowchart LR
+    NV["Nhân viên"]
+    CHU["Chủ cửa hàng"]
+    CHU -->|"«tổng quát hoá»"| NV
+
+    subgraph HT["Phân hệ Sản phẩm & danh mục"]
+        XDS(["Xem danh sách sản phẩm<br/>kèm tồn kho, còn / sắp hết / hết"])
+        TK(["Tìm kiếm theo tên, mã"])
+        LOC(["Lọc theo nhóm hàng"])
+        CT(["Xem chi tiết sản phẩm"])
+        THEM(["Thêm sản phẩm"])
+        CN(["Cập nhật sản phẩm"])
+        KTTT(["Kiểm tra thông tin sản phẩm"])
+        NGUNG(["Ngừng kinh doanh sản phẩm"])
+        EXCEL(["Nhập sản phẩm từ Excel<br/>(giai đoạn 2 – tạm hoãn)"])
+        NH(["Quản lý nhóm hàng:<br/>thêm, sửa, ngừng sử dụng"])
+        NPP(["Quản lý nhà phân phối:<br/>thêm, sửa, ngừng hợp tác"])
+    end
+
+    NV --- XDS
+    NV --- CT
+    CHU --- THEM
+    CHU --- CN
+    CHU --- NGUNG
+    CHU --- NH
+    CHU --- NPP
+
+    TK -.->|"«extend»"| XDS
+    LOC -.->|"«extend»"| XDS
+    THEM -.->|"«include»"| KTTT
+    CN -.->|"«include»"| KTTT
+    EXCEL -.->|"«extend»"| THEM

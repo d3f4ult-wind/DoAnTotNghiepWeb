@@ -1,0 +1,37 @@
+%% SEQUENCE – XEM DOANH THU VÀ XUẤT SỔ DOANH THU EXCEL MẪU S1a-HKD (F11, F16 – chỉ Chủ, D20).
+%% Module báo cáo không đọc thẳng bảng đơn hàng mà gọi qua OrderService (D13). Cập nhật 03/12/2026.
+sequenceDiagram
+    autonumber
+    actor U as Chủ cửa hàng
+    participant FE as Giao diện web<br/>(reports.html, reports.js)
+    participant C as ReportController
+    participant X as ExcelExportService
+    participant R as ReportService
+    participant OS as OrderService
+    participant DB as CSDL MySQL
+
+    U->>FE: Chọn kỳ (ví dụ "Tháng này"), gộp theo ngày
+    FE->>C: GET /api/reports/revenue?from=&to=&groupBy=DAY
+    C->>R: revenue(from, to, DAY)
+    R->>OS: dailyRevenue(from, to)
+    OS->>DB: SELECT ngày, COUNT(*), SUM(total_amount)<br/>FROM sales_order WHERE status = COMPLETED GROUP BY ngày
+    DB-->>OS: Doanh thu từng ngày
+    OS-->>R: [DailyRevenue]
+    R->>R: Gộp theo kỳ, tính tổng
+    R-->>C: RevenueReport
+    C-->>FE: 200 JSON
+    FE-->>U: Biểu đồ cột + bảng + tổng doanh thu
+
+    U->>FE: Bấm "Tải sổ doanh thu (Excel)"
+    FE->>C: GET /api/reports/revenue/export?from=&to=
+    activate C
+    C->>X: exportRevenueS1a(from, to)
+    activate X
+    X->>R: revenue(from, to, DAY)
+    R-->>X: RevenueReport (cùng số liệu với màn hình)
+    X->>X: Tạo file .xlsx (Apache POI): phần đầu hộ kinh doanh,<br/>kỳ kê khai, mỗi ngày một dòng, Tổng cộng, chỗ ký
+    X-->>C: Nội dung file (byte[])
+    deactivate X
+    C-->>FE: 200 file .xlsx<br/>(Content-Disposition: attachment)
+    deactivate C
+    FE-->>U: Trình duyệt lưu file so-doanh-thu_....xlsx

@@ -1,0 +1,45 @@
+%% SEQUENCE – ĐỔI NGƯỜI NHANH BẰNG PIN TRÊN MÁY DÙNG CHUNG (F02, D15). Cập nhật 03/12/2026.
+sequenceDiagram
+    autonumber
+    actor U as Người dùng
+    participant FE as Giao diện web<br/>(layout.js)
+    participant C as AuthController
+    participant S as UserSwitchService
+    participant DB as CSDL MySQL
+
+    U->>FE: Bấm "Đổi người"
+    FE->>C: GET /api/session/users
+    C->>S: switchableUsers()
+    S->>DB: SELECT app_user (đang hoạt động,<br/>không phải ADMIN, đã có PIN)
+    DB-->>S: Danh sách
+    S-->>C: Danh sách người đổi sang được
+    C-->>FE: [{userId, displayName, role}]
+    FE-->>U: Hiện các nút tên người
+    U->>FE: Chọn tên mình, gõ PIN 4–6 số
+    FE->>C: POST /api/session/switch {userId, pin}
+    activate C
+    C->>S: verify(phiên, userId, pin)
+    activate S
+    alt Đang bị khoá (sai PIN 5 lần trong phiên này)
+        S-->>C: Lỗi PIN_BLOCKED
+        C-->>FE: 429 PIN_BLOCKED
+        FE-->>U: "Thử lại sau ít phút"
+    else Chưa bị khoá
+        S->>DB: SELECT app_user WHERE id = ?
+        DB-->>S: Tài khoản (PIN băm)
+        S->>S: So khớp PIN với bản băm bcrypt
+        alt PIN đúng
+            S->>S: Xoá bộ đếm sai trong phiên
+            S-->>C: AppUserPrincipal của người mới
+            C->>C: Thay người đăng nhập trong SecurityContext<br/>và lưu vào phiên
+            C-->>FE: 200 thông tin người mới
+            FE-->>U: Tải lại trang, hiện "Đang bán: tên mới",<br/>menu theo vai trò mới
+        else PIN sai
+            S->>S: Tăng bộ đếm sai trong phiên<br/>(đủ 5 lần thì khoá 5 phút)
+            S-->>C: Lỗi PIN_INVALID
+            C-->>FE: 403 PIN_INVALID
+            FE-->>U: "PIN không đúng"
+        end
+    end
+    deactivate S
+    deactivate C

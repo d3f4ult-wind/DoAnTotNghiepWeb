@@ -1,0 +1,62 @@
+%% USE CASE TỔNG QUÁT – 3 tác nhân + 5 phân hệ (D15–D18). Cập nhật 03/12/2026.
+%% Mermaid không có loại "use case" riêng -> vẽ bằng flowchart:
+%%   hình chữ nhật = tác nhân, hình viên thuốc = use case, khung = phân hệ,
+%%   mũi tên "«tổng quát hoá»" = Chủ cửa hàng kế thừa mọi quyền của Nhân viên.
+flowchart LR
+    ADMIN["Quản trị viên"]
+    NV["Nhân viên"]
+    CHU["Chủ cửa hàng<br/>(bố, mẹ, con gái)"]
+    CHU -->|"«tổng quát hoá»"| NV
+
+    subgraph TK["Phân hệ Tài khoản"]
+        TK1(["Đăng nhập / Đăng xuất"])
+        TK2(["Đổi người nhanh bằng PIN"])
+        TK3(["Đổi mật khẩu / PIN của mình"])
+        TK4(["Quản lý tài khoản"])
+    end
+    subgraph SP["Phân hệ Sản phẩm"]
+        SP1(["Xem, tìm kiếm sản phẩm"])
+        SP2(["Quản lý sản phẩm"])
+        SP3(["Quản lý nhóm hàng"])
+        SP4(["Quản lý nhà phân phối"])
+    end
+    subgraph KHO["Phân hệ Kho"]
+        K1(["Tạo phiếu nhập"])
+        K2(["Xem tồn kho, cảnh báo sắp hết"])
+        K3(["Xem lịch sử biến động kho"])
+        K4(["Kiểm kê"])
+    end
+    subgraph BH["Phân hệ Bán hàng"]
+        B1(["Tạo đơn và xác nhận đơn"])
+        B2(["Xem lịch sử đơn"])
+        B3(["Thu nợ"])
+        B4(["Huỷ đơn đã hoàn thành"])
+    end
+    subgraph BC["Phân hệ Báo cáo"]
+        R1(["Xem doanh thu"])
+        R2(["Xem hàng bán chạy / bán chậm"])
+        R3(["Xem lợi nhuận gộp"])
+        R4(["Xuất sổ doanh thu Excel"])
+    end
+
+    ADMIN --- TK1
+    ADMIN --- TK4
+    NV --- TK1
+    NV --- TK2
+    NV --- TK3
+    NV --- SP1
+    NV --- K1
+    NV --- K2
+    NV --- K3
+    NV --- B1
+    NV --- B2
+    NV --- B3
+    CHU --- SP2
+    CHU --- SP3
+    CHU --- SP4
+    CHU --- K4
+    CHU --- B4
+    CHU --- R1
+    CHU --- R2
+    CHU --- R3
+    CHU --- R4

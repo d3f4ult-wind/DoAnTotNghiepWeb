@@ -1,0 +1,33 @@
+%% USE CASE – PHÂN HỆ KHO HÀNG (D17: bỏ cảnh báo "hàng đầy"; nhập hàng thuộc module Kho). Cập nhật 03/12/2026.
+flowchart LR
+    NV["Nhân viên"]
+    CHU["Chủ cửa hàng"]
+    CHU -->|"«tổng quát hoá»"| NV
+
+    subgraph HT["Phân hệ Kho hàng"]
+        PN(["Tạo phiếu nhập"])
+        CTON(["Cộng tồn kho"])
+        CGIA(["Cập nhật giá nhập"])
+        GSK(["Ghi sổ kho"])
+        LSPN(["Xem lịch sử nhập hàng"])
+        TON(["Xem tồn kho"])
+        CB(["Cảnh báo sắp hết / hết hàng"])
+        SK(["Xem lịch sử biến động kho"])
+        KK(["Kiểm kê"])
+        DC(["Điều chỉnh tồn kho theo số đếm thực tế"])
+        NGUONG(["Đặt ngưỡng sắp hết"])
+    end
+
+    NV --- PN
+    NV --- LSPN
+    NV --- TON
+    NV --- SK
+    CHU --- KK
+    CHU --- NGUONG
+
+    PN -.->|"«include»"| CTON
+    PN -.->|"«include»"| CGIA
+    CTON -.->|"«include»"| GSK
+    CB -.->|"«extend»"| TON
+    KK -.->|"«include»"| DC
+    DC -.->|"«include»"| GSK
