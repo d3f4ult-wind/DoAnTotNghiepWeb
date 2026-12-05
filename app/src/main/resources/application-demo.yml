@@ -9,6 +9,12 @@ spring:
     url: ${DB_URL_DEMO:jdbc:mysql://localhost:3306/qlbh_demo?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Ho_Chi_Minh}
   flyway:
     locations: classpath:db/migration,classpath:db/demo
+    # out-of-order: cho phép chạy migration số NHỎ hơn migration đã chạy.
+    # Lý do: CSDL demo đã chạy V900–V902 (dữ liệu demo), nên khi thêm migration thật mới như V3, V4…
+    # Flyway mặc định từ chối ("Detected resolved migration not applied to database: 3") vì 3 < 902.
+    # Bật ở profile demo để V3, V4… vẫn được áp dụng lên CSDL demo cũ, không phải xoá CSDL.
+    # CSDL thật (không có V9xx) không cần, nên KHÔNG bật ở application.yml.
+    out-of-order: true
 
 # Thông tin hộ kinh doanh GIẢ LẬP để sổ doanh thu S1a-HKD (F16) có phần đầu khi demo.
 # Khi chạy thật: không dùng khối này, đặt biến môi trường APP_SHOP_* (xem application.yml).
