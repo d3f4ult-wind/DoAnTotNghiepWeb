@@ -1,0 +1,65 @@
+%% CLASS DIAGRAM – THIẾT KẾ GÓI sales / inventory / catalog (Chương 4, mục 4.1.3 – Hình "class_goi_ban_hang_kho.png")
+%% Theo yêu cầu của mẫu: chỉ tên lớp và quan hệ (không thuộc tính, phương thức).
+classDiagram
+    direction LR
+    namespace sales {
+        class OrderController
+        class OrderService
+        class SalesOrderRepository
+        class SalesOrder
+        class SalesOrderItem
+        class PaymentStatus
+        class OrderStatus
+        class InsufficientStockException
+    }
+    namespace inventory {
+        class InventoryController
+        class InventoryService
+        class StockLedger
+        class StockMovement
+        class StockReceipt
+        class StockReceiptItem
+        class MovementType
+    }
+    namespace catalog {
+        class CatalogController
+        class CatalogService
+        class ProductRepository
+        class Product
+        class Category
+        class Supplier
+    }
+    class ApiException
+    class JpaRepository~T,ID~
+    <<interface>> JpaRepository
+    <<interface>> SalesOrderRepository
+    <<interface>> ProductRepository
+    <<enumeration>> PaymentStatus
+    <<enumeration>> OrderStatus
+    <<enumeration>> MovementType
+
+    OrderController ..> OrderService : gọi
+    OrderService ..> CatalogService : khoá sản phẩm
+    OrderService ..> StockLedger : ghi sổ kho
+    OrderService --> SalesOrderRepository
+    SalesOrderRepository --|> JpaRepository
+    ProductRepository --|> JpaRepository
+    SalesOrder *-- "1..*" SalesOrderItem : gồm
+    SalesOrderItem --> Product : tham chiếu
+    SalesOrder --> PaymentStatus
+    SalesOrder --> OrderStatus
+    InsufficientStockException --|> ApiException
+    InventoryController ..> InventoryService
+    InventoryService ..> CatalogService
+    InventoryService ..> StockLedger
+    StockReceipt *-- "1..*" StockReceiptItem : gồm
+    StockReceipt o-- "0..1" Supplier : từ NPP
+    StockReceiptItem --> Product
+    StockLedger ..> StockMovement : tạo
+    StockMovement --> Product
+    StockMovement --> MovementType
+    CatalogController ..> CatalogService
+    CatalogService --> ProductRepository
+    CatalogService ..> StockLedger : tồn đầu kỳ
+    Product --> "1" Category
+    Product --> "0..1" Supplier

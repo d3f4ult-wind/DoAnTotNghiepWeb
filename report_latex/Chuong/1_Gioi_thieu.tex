@@ -1,0 +1,58 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+% =====================================================================
+% CHƯƠNG 1 – GIỚI THIỆU ĐỀ TÀI (mẫu yêu cầu 3–6 trang)
+% Nguồn số liệu: docs/survey/tong_hop_phong_van_khach_hang.txt (PV-n = câu phỏng vấn số n),
+% docs/survey/phieu_giao_nhiem_vu.xlsx, docs/requirements.md, docs/decisions.md.
+% =====================================================================
+
+\section{Đặt vấn đề}
+\label{section:1.1}
+% Chỉ trình bày VẤN ĐỀ, không trình bày giải pháp (yêu cầu của mẫu).
+
+Hộ kinh doanh cá thể là hình thức kinh doanh phổ biến trong lĩnh vực bán lẻ tại Việt Nam. Phần lớn các cửa hàng này do một gia đình tự vận hành, có từ một đến vài người bán, doanh thu dưới một tỷ đồng mỗi năm và chưa có người chuyên trách kế toán hay công nghệ thông tin. Việc ghi chép bán hàng, theo dõi hàng hóa và tổng hợp doanh thu ở nhiều cửa hàng vẫn được thực hiện bằng sổ tay. Cách làm này đủ dùng khi số mặt hàng ít, nhưng nhanh chóng bộc lộ hạn chế khi cửa hàng kinh doanh nhiều nhóm hàng khác nhau và có nhiều người cùng bán.
+
+Đồ án xuất phát từ một trường hợp cụ thể: một cửa hàng vật liệu xây dựng – điện nước do một gia đình ba người (bố, mẹ và con gái) cùng quản lý và bán hàng. Cửa hàng kinh doanh bảy nhóm hàng là điện nước, lọc nước, bếp từ, điện lạnh, điện gia dụng, thiết bị vệ sinh và gạch ốp lát, hoạt động từ khoảng 6 giờ 30 đến 23 giờ 30 mỗi ngày. Qua hai buổi phỏng vấn trực tiếp chủ cửa hàng, sinh viên ghi nhận năm khó khăn chính trong hoạt động hằng ngày.
+
+Khó khăn thứ nhất là thông tin hàng hóa bị phân tán. Mỗi nhóm hàng được ghi trong một quyển sổ riêng, nội dung chủ yếu gồm tên hàng, loại hàng và giá bán. Khi cần tra cứu lại một giao dịch cũ hoặc giá của một mặt hàng, người bán phải dò trong nhiều quyển sổ và đôi khi không xác định được vị trí ghi chép. Khó khăn thứ hai là việc tính tiền và ghi nhớ giá hoàn toàn thủ công. Với hàng trăm mặt hàng và giá có thể thương lượng với khách quen, việc tính tiền bằng tay vừa chậm vừa dễ sai khi cửa hàng đông khách.
+
+Khó khăn thứ ba, và cũng là vấn đề chủ cửa hàng chọn ưu tiên giải quyết nhất, là cửa hàng không theo dõi số lượng tồn kho một cách có hệ thống. Chủ cửa hàng đã kể lại một tình huống thực tế: khách đến hỏi mua một sản phẩm, người bán bảo khách chờ để đi lấy hàng, nhưng khi đi lấy mới phát hiện mặt hàng đó đã hết. Hậu quả là khách mất thời gian chờ đợi, người bán mất công tìm hàng và cửa hàng mất một cơ hội bán hàng. Khó khăn thứ tư là cửa hàng chưa tổng hợp doanh thu, chi phí và lợi nhuận một cách thường xuyên; mỗi người bán tự ghi các khoản thu của mình, nên chủ cửa hàng không biết mặt hàng nào bán chạy, mặt hàng nào tồn đọng lâu, và phải tổng hợp số liệu thủ công khi kê khai thuế theo mẫu dành cho hộ kinh doanh. Khó khăn thứ năm liên quan tới con người: các khoản đặt cọc và nợ tiền hàng được ghi chép thủ công nên dễ thất lạc, trong khi chủ cửa hàng lại yêu cầu giữ kín thông tin doanh thu.
+
+Cửa hàng đã từng thử sử dụng một phần mềm quản lý bán hàng thương mại nhưng phải ngừng sau một thời gian. Theo chủ cửa hàng, phần mềm có quá nhiều chức năng và cách dùng phức tạp so với nhu cầu thực tế; trong ba người chỉ có một người dùng được. Như vậy, bài toán của cửa hàng không chỉ là thiếu công cụ, mà là thiếu một công cụ đủ đơn giản để cả ba người, trong đó có hai người lớn tuổi, sử dụng được hằng ngày.
+
+Nếu giải quyết được bài toán này, cửa hàng sẽ biết chính xác số hàng đang có trước khi hứa với khách, tính tiền nhanh và đúng, tra cứu giao dịch cũ trong vài giây, nắm được tình hình kinh doanh theo ngày, tuần, tháng và giảm công sức tổng hợp số liệu kê khai thuế. Bài toán cũng có ý nghĩa với nhiều hộ kinh doanh bán lẻ khác có cùng đặc điểm: nhiều nhóm hàng, ít người bán, dùng chung thiết bị và cần một phần mềm vừa đủ thay vì một hệ thống đầy đủ tính năng.
+
+\section{Mục tiêu và phạm vi đề tài}
+\label{section:1.2}
+
+Trên thị trường hiện có nhiều phần mềm quản lý bán hàng dành cho cửa hàng bán lẻ như KiotViet \cite{kiotviet} hay Sapo \cite{sapo}. Các sản phẩm này cung cấp đầy đủ chức năng bán hàng tại quầy, quản lý kho, khách hàng, khuyến mãi, bán hàng đa kênh và kết nối hóa đơn điện tử, với mô hình thu phí thuê bao theo tháng hoặc năm. Ưu điểm của chúng là ổn định, nhiều tính năng và có đội ngũ hỗ trợ. Tuy nhiên, đối với cửa hàng được khảo sát, chính sự đầy đủ này lại là rào cản: giao diện có nhiều màn hình và lựa chọn không cần thiết, người lớn tuổi khó làm quen, và một số yêu cầu riêng của cửa hàng như ba người dùng chung một máy tính tại quầy hay giữ kín doanh thu với người không phải chủ đòi hỏi phải cấu hình phân quyền chi tiết. Phần so sánh chi tiết được trình bày ở mục \ref{section:2.1}.
+
+Từ phân tích trên, đồ án đặt mục tiêu xây dựng một website quản lý bán hàng và tồn kho dành riêng cho cửa hàng, chỉ bao gồm những chức năng đã được khách hàng xác nhận trong quá trình phỏng vấn hoặc đã cam kết trong phiếu giao nhiệm vụ. Các chức năng chính gồm: (i) quản lý sản phẩm với các thông tin tên, nhóm hàng, đơn vị tính, giá bán, giá nhập, nhà phân phối và số lượng tồn; (ii) bán hàng với nhiều sản phẩm trong một đơn, tự tính tổng tiền, cho phép sửa giá và giảm giá, ghi nhận thanh toán tiền mặt hoặc chuyển khoản, đặt cọc hoặc ghi nợ, và tự trừ kho khi xác nhận đơn; (iii) quản lý kho gồm nhập hàng, xem tồn, kiểm kê điều chỉnh và cảnh báo hàng sắp hết hoặc hết hàng; (iv) tra cứu lịch sử đơn hàng theo ngày, người bán, sản phẩm và đơn còn nợ, kèm chức năng thu nợ; (v) thống kê doanh thu theo ngày, tuần, tháng, hàng bán chạy, hàng bán chậm và lợi nhuận gộp; (vi) xuất sổ doanh thu theo kỳ ra file Excel theo mẫu kê khai dành cho hộ kinh doanh; và (vii) đăng nhập, phân quyền để bảo vệ thông tin doanh thu.
+
+Phạm vi đề tài được giới hạn có chủ đích. Những nội dung đã được hỏi nhưng khách hàng chưa xác nhận, gồm quản lý số sê-ri và thời hạn bảo hành, xuất báo cáo dạng PDF, báo cáo doanh thu theo từng người bán hoặc nhóm hàng, quản lý biến thể sản phẩm và bán hàng đa kênh, không được đưa vào phiên bản này. Việc giới hạn như vậy nhằm tránh lặp lại nguyên nhân khiến cửa hàng từng bỏ phần mềm cũ. Hệ thống được thiết kế cho một cửa hàng duy nhất, quy mô vài người dùng đồng thời, sử dụng trên trình duyệt của máy tính tại quầy và điện thoại của người bán khi đi giao hàng.
+
+\section{Định hướng giải pháp}
+\label{section:1.3}
+
+Để giải quyết bài toán, đồ án đi theo hướng phát triển một ứng dụng web theo kiến trúc nguyên khối chia mô-đun (modular monolith), trong đó phần máy chủ cung cấp \gls{REST} \gls{API} và phần giao diện là các trang web tĩnh gọi tới API này. Phần máy chủ được xây dựng bằng ngôn ngữ Java với Spring Boot, dữ liệu lưu trong hệ quản trị cơ sở dữ liệu quan hệ MySQL; giao diện được xây dựng bằng HTML, CSS và JavaScript với thư viện Bootstrap để hiển thị tốt trên cả máy tính và điện thoại. Lựa chọn này bám sát công nghệ đã nêu trong phiếu giao nhiệm vụ, đồng thời cho phép triển khai toàn bộ hệ thống thành một ứng dụng duy nhất, phù hợp với quy mô một cửa hàng và một người phát triển.
+
+Giải pháp được thiết kế quanh ba nguyên tắc rút ra từ khảo sát. Nguyên tắc thứ nhất là tồn kho phải luôn đúng: việc lưu đơn và trừ kho được thực hiện trong cùng một giao dịch cơ sở dữ liệu, các dòng sản phẩm bị khóa trong lúc kiểm tra tồn để không bán vượt số hàng đang có, và mọi biến động tồn đều được ghi vào sổ kho để truy vết. Nguyên tắc thứ hai là đơn giản: hệ thống chỉ có năm phân hệ, màn hình bán hàng hiển thị ngay tồn kho khi thêm sản phẩm vào đơn, và ba người dùng chung máy tại quầy có thể đổi người bán bằng mã PIN bốn chữ số thay vì đăng xuất, đăng nhập. Nguyên tắc thứ ba là bảo mật doanh thu: hệ thống phân biệt ba vai trò quản trị viên, chủ cửa hàng và nhân viên, trong đó chỉ chủ cửa hàng được xem báo cáo.
+
+Đóng góp chính của đồ án gồm bốn nội dung, được trình bày chi tiết ở Chương \ref{chapter:SolutionAndContribution}: (i) cơ chế bán hàng nhất quán với giao dịch và khóa bi quan; (ii) sổ kho làm nguồn sự thật cho mọi thay đổi tồn kho; (iii) mô hình phân quyền ba vai trò kết hợp đổi người bằng PIN; và (iv) cơ chế xử lý lỗi tập trung cùng nhật ký lỗi cho quản trị viên. Kết quả đạt được là một ứng dụng web hoàn chỉnh với đầy đủ chức năng theo phiếu giao nhiệm vụ, kèm bộ tài liệu thiết kế và bộ kiểm thử.
+
+\section{Bố cục đồ án}
+\label{section:1.4}
+
+Phần còn lại của báo cáo đồ án tốt nghiệp được tổ chức như sau.
+
+Chương \ref{chapter:Related_works} trình bày kết quả khảo sát hiện trạng tại cửa hàng, so sánh với các phần mềm quản lý bán hàng hiện có, từ đó xác định các chức năng cần xây dựng dưới dạng biểu đồ use case tổng quát và phân rã theo năm phân hệ. Chương này cũng mô tả quy trình nghiệp vụ bán hàng, đặc tả chi tiết các use case quan trọng nhất và nêu các yêu cầu phi chức năng.
+
+Chương \ref{chapter:Methodology} giới thiệu các công nghệ và nền tảng lý thuyết được sử dụng, gồm Spring Boot, Spring Security, JPA và Hibernate, MySQL với giao dịch và khóa, Flyway, Apache POI và Bootstrap. Với mỗi công nghệ, chương phân tích yêu cầu mà công nghệ đó giải quyết và lý do lựa chọn so với các phương án thay thế.
+
+Chương \ref{chapter:Experiment} trình bày thiết kế kiến trúc, thiết kế chi tiết giao diện, lớp và cơ sở dữ liệu, quá trình xây dựng ứng dụng, kết quả kiểm thử và phương án triển khai.
+
+Chương \ref{chapter:SolutionAndContribution} trình bày bốn giải pháp và đóng góp nổi bật của đồ án. Mỗi giải pháp được trình bày theo trình tự vấn đề, giải pháp và kết quả đạt được.
+
+Chương \ref{chapter:conclusion} tổng kết những nội dung đã làm được, những hạn chế còn tồn tại và đề xuất hướng phát triển tiếp theo của hệ thống.
+
+\end{document}

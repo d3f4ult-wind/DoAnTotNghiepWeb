@@ -1,0 +1,15 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+
+\begin{center}
+    \Large{\textbf{ABSTRACT}}\\
+\end{center}
+\vspace{1cm}
+% Mục không bắt buộc. Nếu không muốn trình bày, xoá dòng \subfile{Chuong/0_4_...} trong DoAn.tex.
+Many small family-run retail shops in Vietnam still manage goods and sales with handwritten notebooks. The building-materials and plumbing shop studied in this thesis is a typical case: three sellers keep records in several notebooks, one per product group, memorize prices, calculate bills by hand and do not track stock levels, so customers are sometimes kept waiting for items that turn out to be out of stock. The shop had tried a commercial point-of-sale product but abandoned it because it offered too many features and only one of the three users could operate it.
+
+Based on interviews with the shop owner, this thesis builds a dedicated web application that contains only the features confirmed by the customer, with priority on correct inventory data and simple operation. The system is developed with Spring Boot and MySQL as a modular monolith, and its HTML, CSS and JavaScript interface works on both desktop computers and mobile phones. It supports product, supplier and category management, goods receipts, stocktaking, sales orders with discounts, deposits and debts, order lookup and debt collection, low-stock alerts, revenue, best-seller, slow-moving and gross-profit reports, and export of the revenue book to Excel following the official S1a-HKD template for household businesses.
+
+The main contributions are: (i) saving an order and deducting stock in a single transaction with pessimistic row locking, which prevents overselling when several sellers work at the same time; (ii) a stock ledger that records every stock movement for auditing and stocktaking; (iii) a three-role authorization model combined with quick user switching by PIN, which protects revenue data while three people share one computer; and (iv) centralized error handling with an error log for the administrator. The system implements all features in the thesis assignment and passes 35 unit tests as well as a set of abnormal-case test scenarios.
+
+\end{document}

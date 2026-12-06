@@ -1,0 +1,13 @@
+%% ACTIVITY – KIỂM KÊ (phiếu giao nhiệm vụ nội dung 3; Phụ lục B – Hình "activity_kiem_ke.png")
+%% Khớp InventoryService.adjust. Chỉ CHỦ cửa hàng.
+flowchart TD
+    S((Bắt đầu)) --> A[Chủ đếm hàng thực tế trên kệ / trong kho]
+    A --> B[Chọn sản phẩm, nhập số lượng thực tế, ghi chú]
+    B --> C[Hệ thống khoá dòng sản phẩm]
+    C --> D[Chênh lệch = thực tế − tồn hệ thống]
+    D --> E{Chênh lệch = 0?}
+    E -- Có --> F[Thông báo: không cần điều chỉnh] --> Z((Kết thúc))
+    E -- Không --> G[Ghi sổ kho ADJUSTMENT = chênh lệch<br/>tồn = số thực tế]
+    G --> H{Tồn ≤ ngưỡng?}
+    H -- Có --> I[Sản phẩm vào danh sách cảnh báo] --> Z2((Kết thúc))
+    H -- Không --> Z2

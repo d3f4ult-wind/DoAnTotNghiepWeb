@@ -1,0 +1,38 @@
+%% PACKAGE DIAGRAM – CÁC GÓI VÀ PHỤ THUỘC (Chương 4, mục 4.1.2 – Hình "package_tong_quan.png")
+%% Mũi tên nét đứt = "phụ thuộc vào". Bốn tầng xếp trên xuống; tầng trên chỉ phụ thuộc tầng dưới.
+%% Các gói nghiệp vụ gọi nhau qua Service công khai (D13).
+flowchart TB
+    subgraph T1[Tầng giao diện – trình duyệt]
+        UI["static: index · products · inventory · orders · reports · admin · login (HTML, CSS, JS)"]
+    end
+    subgraph T2[Tầng cấu hình và bảo mật]
+        CFG["config: SecurityConfig, AppProperties"]
+    end
+    subgraph T3[Tầng nghiệp vụ – vn.edu.hust.qlbh]
+        direction LR
+        REP[report<br/>báo cáo, xuất Excel]
+        SALES[sales<br/>đơn hàng, thu nợ, huỷ]
+        AUTH[auth<br/>tài khoản, PIN]
+        INV[inventory<br/>nhập hàng, kiểm kê, sổ kho]
+        CAT[catalog<br/>sản phẩm, nhóm hàng, NPP]
+        SEL[seller<br/>người bán]
+        REP -.-> SALES
+        REP -.-> CAT
+        SALES -.-> CAT
+        SALES -.-> INV
+        SALES -.-> SEL
+        AUTH -.-> SEL
+        INV -.-> CAT
+        CAT -.-> INV
+    end
+    subgraph T4[Tầng dùng chung]
+        direction LR
+        COMMON[common<br/>ApiException, Money, Limits,<br/>GlobalExceptionHandler]
+        ERR[errorlog<br/>nhật ký lỗi]
+        COMMON -.-> ERR
+    end
+    DB[(MySQL – Spring Data JPA)]
+    T1 -. REST/JSON .-> T2
+    T2 -.-> T3
+    T3 -.-> T4
+    T4 -.-> DB

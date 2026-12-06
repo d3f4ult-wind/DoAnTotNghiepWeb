@@ -1,0 +1,24 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+
+\begin{center}
+    \Large{\textbf{TÓM TẮT NỘI DUNG ĐỒ ÁN}}\\
+\end{center}
+\vspace{1cm}
+% Yêu cầu của mẫu: 200–350 từ, viết thành đoạn văn, theo trình tự (i) vấn đề, (ii) hướng tiếp cận,
+% (iii) tổng quan giải pháp, (iv) đóng góp và kết quả.
+Nhiều cửa hàng bán lẻ quy mô hộ gia đình tại Việt Nam vẫn quản lý hàng hóa và bán hàng bằng sổ ghi chép thủ công. Cửa hàng vật liệu xây dựng – điện nước được khảo sát trong đồ án là một ví dụ điển hình: ba người bán ghi chép trong nhiều quyển sổ theo từng nhóm hàng, tự nhớ giá, tự tính tiền và không theo dõi số lượng tồn kho, dẫn tới tình huống khách đã chờ lấy hàng thì người bán mới phát hiện hàng đã hết. Cửa hàng từng thử một phần mềm quản lý bán hàng thương mại nhưng phải ngừng sử dụng vì phần mềm có quá nhiều chức năng, chỉ một trong ba người dùng được.
+
+Từ kết quả phỏng vấn chủ cửa hàng, đồ án chọn hướng xây dựng một ứng dụng web riêng, chỉ gồm các chức năng đã được khách hàng xác nhận, ưu tiên tính đúng đắn của số liệu tồn kho và sự đơn giản trong thao tác. Hệ thống được phát triển bằng Spring Boot và MySQL theo kiến trúc nguyên khối chia mô-đun, giao diện HTML, CSS, JavaScript hiển thị tốt trên cả máy tính và điện thoại. Hệ thống cung cấp các chức năng quản lý sản phẩm, nhập hàng, kiểm kê, lập đơn bán hàng có giảm giá, đặt cọc và ghi nợ, tra cứu đơn, thu nợ, cảnh báo hàng sắp hết, báo cáo doanh thu, hàng bán chạy, hàng bán chậm, lợi nhuận gộp và xuất sổ doanh thu ra Excel theo mẫu S1a-HKD dành cho hộ kinh doanh.
+
+Đóng góp chính của đồ án gồm: (i) cơ chế lưu đơn và trừ kho trong một giao dịch kết hợp khóa bi quan, bảo đảm không bán vượt số hàng hiện có khi nhiều người bán cùng lúc; (ii) sổ kho ghi lại mọi biến động tồn để truy vết và kiểm kê; (iii) mô hình phân quyền ba vai trò kết hợp đổi người bán bằng mã PIN, giải quyết đồng thời yêu cầu bảo mật doanh thu và ràng buộc ba người dùng chung một máy; (iv) cơ chế xử lý lỗi tập trung kèm nhật ký lỗi cho quản trị viên. Hệ thống đã hoàn thành các chức năng theo phiếu giao nhiệm vụ, vượt qua 35 ca kiểm thử đơn vị và bộ kịch bản kiểm thử các trường hợp bất thường.
+% TODO(SV): sau khi cửa hàng dùng thử, bổ sung một câu về kết quả dùng thử thực tế.
+
+\begin{flushright}
+Sinh viên thực hiện\\
+\begin{tabular}{@{}c@{}}
+\textit{(Ký và ghi rõ họ tên)}
+\end{tabular}
+\end{flushright}
+
+\end{document}

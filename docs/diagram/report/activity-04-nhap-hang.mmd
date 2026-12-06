@@ -1,0 +1,14 @@
+%% ACTIVITY – NHẬP HÀNG (phiếu giao nhiệm vụ nội dung 3; Phụ lục B – Hình "activity_nhap_hang.png")
+%% Khớp InventoryService.createReceipt.
+flowchart TD
+    S((Bắt đầu)) --> A[Người dùng chọn NPP không bắt buộc,<br/>thêm sản phẩm, số lượng, giá nhập]
+    A --> B[Hệ thống tính thành tiền, tổng phiếu]
+    B --> C[Người dùng chọn có cập nhật giá nhập không, bấm Lưu]
+    C --> D[Khoá các dòng sản phẩm]
+    D --> E{NPP còn hợp tác?<br/>Sản phẩm còn kinh doanh?}
+    E -- Không --> X[Báo lỗi SUPPLIER_INACTIVE /<br/>PRODUCT_INACTIVE, huỷ giao dịch] --> Z((Kết thúc))
+    E -- Có --> F[Lưu phiếu, sinh mã PNyyMMdd-xxxxx]
+    F --> G[Cộng tồn + ghi sổ kho RECEIPT]
+    G --> H{Cập nhật giá nhập?}
+    H -- Có --> I[Giá nhập sản phẩm = giá nhập dòng phiếu] --> J
+    H -- Không --> J[Xác nhận giao dịch] --> Z2((Kết thúc))

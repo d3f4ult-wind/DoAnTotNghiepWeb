@@ -1,0 +1,20 @@
+%% TRIỂN KHAI – mô hình dự kiến (Chương 4, mục 4.5 – Hình "trien_khai.png") – D02, D03 (SV đề xuất, CHƯA xác nhận với quán)
+flowchart LR
+    subgraph Quan[Cửa hàng]
+        PC[PC tại quầy<br/>trình duyệt]
+        BK[(Bản sao lưu<br/>tải về PC)]
+    end
+    subgraph Phone[Đi giao hàng]
+        MB[Điện thoại<br/>trình duyệt]
+    end
+    subgraph VPS[Máy chủ VPS – Docker Compose]
+        RP[Reverse proxy<br/>HTTPS]
+        APP[qlbh.jar<br/>Spring Boot, Java 17+]
+        DB[(MySQL 8)]
+        BU[Sao lưu hằng đêm<br/>mysqldump]
+    end
+    PC -- HTTPS --> RP
+    MB -- HTTPS --> RP
+    RP --> APP --> DB
+    BU -. đọc .-> DB
+    BU -. tải bản mới nhất .-> BK

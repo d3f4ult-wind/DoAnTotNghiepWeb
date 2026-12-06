@@ -1,0 +1,20 @@
+%% ACTIVITY – XỬ LÝ XÁC NHẬN ĐƠN PHÍA HỆ THỐNG (Chương 2, đặc tả UC-B01 – Hình "activity_xac_nhan_don.png")
+%% Khớp OrderService.create. Toàn bộ trong MỘT giao dịch; lỗi ở bất kỳ bước nào -> huỷ hết (rollback).
+flowchart TD
+    S((Nhận yêu cầu<br/>POST /api/orders)) --> V{Dữ liệu hợp lệ?<br/>số, giới hạn, ≤200 dòng}
+    V -- Không --> X1[Trả lỗi VALIDATION_ERROR<br/>kèm tên trường tiếng Việt] --> E1((Kết thúc))
+    V -- Có --> G[Người bán = người đang dùng phiên]
+    G --> M[Gộp số lượng theo sản phẩm]
+    M --> L[Khoá các dòng sản phẩm<br/>SELECT ... FOR UPDATE theo id tăng dần]
+    L --> I{Sản phẩm còn kinh doanh?}
+    I -- Không --> X2[Lỗi PRODUCT_INACTIVE] --> R[Huỷ giao dịch] --> E1
+    I -- Có --> Q{Đủ tồn cho mọi sản phẩm?}
+    Q -- Không --> F{Người bán chọn<br/>vẫn bán?}
+    F -- Không --> X3[Lỗi INSUFFICIENT_STOCK<br/>kèm danh sách thiếu] --> R
+    F -- Có --> T
+    Q -- Có --> T[Tạo dòng đơn: chụp tên, đơn vị,<br/>giá niêm yết, giá bán, giá nhập]
+    T --> P{Giảm giá ≤ tổng?<br/>Trả ≤ tổng đơn?}
+    P -- Không --> X4[Lỗi INVALID_DISCOUNT /<br/>INVALID_PAYMENT] --> R
+    P -- Có --> SV[Lưu đơn, sinh mã HDyyMMdd-xxxxx<br/>xác định trạng thái thanh toán]
+    SV --> SK[Trừ tồn + ghi sổ kho SALE<br/>cho từng sản phẩm]
+    SK --> C[Xác nhận giao dịch] --> E2((Trả về đơn đã lưu))

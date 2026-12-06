@@ -97,3 +97,9 @@ Tên thành phần trong Sequence là **tên class thật** trong code (`OrderCo
 - `docs/design/erd.puml`, `usecase.puml`, `*.png`: bản PlantUML vẽ **trước** D15–D18 – đã cũ, giữ để tham khảo. Dùng bản trong thư mục này.
 - `docs/design/usecase.drawio`: bản vẽ tay của SV; các biểu đồ Use Case ở đây đã áp dụng toàn bộ hướng dẫn trong `docs/design/FixUseCase.md`.
 - Khi sửa CSDL (thêm migration) hoặc đổi luồng nghiệp vụ → sửa file `.mmd` tương ứng trong cùng lần sửa.
+
+## Bổ sung 05/12/2026 – hình cho báo cáo LaTeX
+- `report/` – biểu đồ phục vụ báo cáo: hoạt động (`activity-01..05`), kiến trúc (`arch-01`), gói (`package-01`), lớp (`class-01`, `class-02`), triển khai (`deploy-01`).
+- `sequence/09-xu-ly-loi-bat-ngo.mmd` – luồng xử lý lỗi bất ngờ + nhật ký lỗi (D22).
+- `erd.mmd` đã thêm bảng `ERROR_LOG` (migration V3).
+- Ảnh PNG đã xuất sẵn vào `report_latex/Hinhve/`; bảng đối chiếu tên file ↔ nguồn: `report_latex/HUONG_DAN_HINH.md`.

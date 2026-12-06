@@ -1,0 +1,149 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+% =====================================================================
+% PHỤ LỤC B – ĐẶC TẢ USE CASE BỔ SUNG (các use case không đủ chỗ ở mục 2.3)
+% =====================================================================
+\providecommand{\ucrow}[2]{\textbf{#1} & #2 \\ \hline}
+
+Phụ lục này đặc tả các use case không được trình bày trong mục \ref{section:2.3}, cùng biểu đồ hoạt động của hai nghiệp vụ kho được nêu trong phiếu giao nhiệm vụ.
+
+\section{Đặc tả use case Đăng nhập}
+\begin{longtable}{|p{3.3cm}|p{11.2cm}|}
+\caption{Đặc tả use case Đăng nhập}\\ \hline \endfirsthead \hline \endhead
+\ucrow{Mã use case}{UC-T01}
+\ucrow{Tác nhân}{Người dùng (Quản trị viên, Nhân viên, Chủ cửa hàng)}
+\ucrow{Tiền điều kiện}{Người dùng có tài khoản đang hoạt động.}
+\textbf{Luồng sự kiện chính} &
+\begin{enumerate}[leftmargin=*,nosep]
+  \item Người dùng mở trang đăng nhập, nhập tên đăng nhập, mật khẩu, chọn ghi nhớ đăng nhập nếu muốn.
+  \item Hệ thống xác thực, tạo phiên làm việc (và cookie ghi nhớ 30 ngày nếu được chọn).
+  \item Hệ thống chuyển tới trang phù hợp vai trò: quản trị viên tới trang Quản trị, người khác tới trang Bán hàng.
+\end{enumerate} \\ \hline
+\textbf{Luồng sự kiện phát sinh} &
+\begin{enumerate}[leftmargin=*,nosep,label=\alph*.]
+  \item Sai tên hoặc mật khẩu, hoặc tài khoản bị khóa: hệ thống báo đăng nhập không thành công.
+  \item Tài khoản bị khóa trong lúc đang sử dụng: ở yêu cầu tiếp theo, hệ thống hủy phiên và chuyển về trang đăng nhập với thông báo tài khoản vừa bị khóa.
+\end{enumerate} \\ \hline
+\ucrow{Hậu điều kiện}{Người dùng có phiên làm việc hợp lệ; phiên hết hạn sau 12 giờ không hoạt động.}
+\end{longtable}
+
+\section{Đặc tả use case Đổi người nhanh bằng PIN}
+\begin{longtable}{|p{3.3cm}|p{11.2cm}|}
+\caption{Đặc tả use case Đổi người nhanh bằng PIN}\\ \hline \endfirsthead \hline \endhead
+\ucrow{Mã use case}{UC-T02}
+\ucrow{Tác nhân}{Nhân viên, Chủ cửa hàng}
+\ucrow{Tiền điều kiện}{Máy đã có phiên đăng nhập; người muốn đổi sang có tài khoản đang hoạt động và đã có PIN.}
+\textbf{Luồng sự kiện chính} &
+\begin{enumerate}[leftmargin=*,nosep]
+  \item Người dùng bấm vào dòng ``Đang bán: tên'' ở góc màn hình.
+  \item Hệ thống hiển thị danh sách người có thể đổi sang (không gồm quản trị viên).
+  \item Người dùng chọn tên mình và nhập PIN.
+  \item Hệ thống kiểm tra PIN, thay người dùng trong phiên hiện tại và cập nhật dòng ``Đang bán''.
+\end{enumerate} \\ \hline
+\textbf{Luồng sự kiện phát sinh} &
+\begin{enumerate}[leftmargin=*,nosep,label=\alph*.]
+  \item PIN sai: hệ thống báo ``PIN không đúng'' (cùng một thông báo cho mọi nguyên nhân thất bại).
+  \item Sai PIN 5 lần liên tiếp: chức năng đổi người trên trình duyệt đó bị khóa 5 phút.
+\end{enumerate} \\ \hline
+\ucrow{Hậu điều kiện}{Mọi đơn hàng tạo sau đó ghi người bán là người vừa đổi sang; quyền truy cập theo vai trò của người đó.}
+\end{longtable}
+
+\section{Đặc tả use case Quản lý tài khoản}
+\begin{longtable}{|p{3.3cm}|p{11.2cm}|}
+\caption{Đặc tả use case Quản lý tài khoản}\\ \hline \endfirsthead \hline \endhead
+\ucrow{Mã use case}{UC-T04}
+\ucrow{Tác nhân}{Quản trị viên}
+\ucrow{Tiền điều kiện}{Người dùng đăng nhập với vai trò quản trị viên.}
+\textbf{Luồng sự kiện chính} &
+\begin{enumerate}[leftmargin=*,nosep]
+  \item Quản trị viên mở trang Quản trị; hệ thống hiển thị danh sách tài khoản.
+  \item Quản trị viên chọn Tạo tài khoản, nhập tên đăng nhập, tên hiển thị, mật khẩu, vai trò và PIN (bắt buộc với chủ cửa hàng, nhân viên).
+  \item Hệ thống kiểm tra tên đăng nhập và tên hiển thị không trùng, băm mật khẩu và PIN, tạo tài khoản và tạo người bán cùng tên.
+\end{enumerate} \\ \hline
+\textbf{Luồng sự kiện phát sinh} &
+\begin{enumerate}[leftmargin=*,nosep,label=\alph*.]
+  \item Sửa vai trò: chỉ đổi được giữa chủ cửa hàng và nhân viên; không đổi sang hoặc từ quản trị viên.
+  \item Khóa tài khoản: không tự khóa chính mình, không khóa quản trị viên cuối cùng; tài khoản bị khóa mất quyền ngay.
+  \item Đặt lại mật khẩu hoặc PIN cho người quên.
+  \item Tên đăng nhập hoặc tên hiển thị đã tồn tại: hệ thống báo lỗi tại ô tương ứng.
+\end{enumerate} \\ \hline
+\ucrow{Hậu điều kiện}{Tài khoản được tạo hoặc cập nhật; người bán tương ứng được tạo hoặc đổi tên theo.}
+\end{longtable}
+
+\section{Đặc tả use case Quản lý sản phẩm, nhóm hàng, nhà phân phối}
+\begin{longtable}{|p{3.3cm}|p{11.2cm}|}
+\caption{Đặc tả use case Quản lý sản phẩm, nhóm hàng, nhà phân phối}\\ \hline \endfirsthead \hline \endhead
+\ucrow{Mã use case}{UC-S02}
+\ucrow{Tác nhân}{Chủ cửa hàng}
+\ucrow{Tiền điều kiện}{Người dùng có vai trò chủ cửa hàng.}
+\textbf{Luồng sự kiện chính} &
+\begin{enumerate}[leftmargin=*,nosep]
+  \item Chủ cửa hàng mở trang Sản phẩm, chọn Thêm sản phẩm.
+  \item Chủ cửa hàng nhập mã (không bắt buộc), tên, nhóm hàng, nhà phân phối, đơn vị tính, giá bán, giá nhập, ngưỡng sắp hết, tồn đầu kỳ.
+  \item Hệ thống kiểm tra mã không trùng, nhóm hàng và nhà phân phối đang sử dụng, giá và số lượng hợp lệ; nếu giá bán thấp hơn giá nhập thì hỏi lại.
+  \item Hệ thống lưu sản phẩm; nếu có tồn đầu kỳ thì ghi sổ kho loại tồn đầu.
+\end{enumerate} \\ \hline
+\textbf{Luồng sự kiện phát sinh} &
+\begin{enumerate}[leftmargin=*,nosep,label=\alph*.]
+  \item Sửa sản phẩm: không sửa được tồn kho; sản phẩm đang gắn nhóm hàng hoặc nhà phân phối đã ẩn vẫn giữ nguyên được khi lưu.
+  \item Ngừng kinh doanh sản phẩm: sản phẩm bị ẩn, không bán và không nhập được nữa; đơn cũ giữ nguyên.
+  \item Ẩn nhóm hàng còn sản phẩm đang kinh doanh: hệ thống từ chối, báo số sản phẩm còn lại.
+  \item Ngừng hợp tác nhà phân phối: được phép; hệ thống báo số sản phẩm vẫn giữ tên nhà phân phối đó.
+  \item Khôi phục: bật ``Hiện cả mục đã ẩn'' và chọn Khôi phục; khôi phục sản phẩm khi nhóm hàng đang ẩn thì phải khôi phục nhóm trước.
+  \item Trùng tên nhóm hàng, tên nhà phân phối đang hợp tác hoặc mã sản phẩm: hệ thống báo đang trùng với mục nào.
+\end{enumerate} \\ \hline
+\ucrow{Hậu điều kiện}{Danh mục được cập nhật; không có dữ liệu nào bị xóa thật.}
+\end{longtable}
+
+\section{Đặc tả use case Xem doanh thu và xuất sổ doanh thu}
+\begin{longtable}{|p{3.3cm}|p{11.2cm}|}
+\caption{Đặc tả use case Xem doanh thu và xuất sổ doanh thu}\\ \hline \endfirsthead \hline \endhead
+\ucrow{Mã use case}{UC-R01, UC-R03}
+\ucrow{Tác nhân}{Chủ cửa hàng}
+\ucrow{Tiền điều kiện}{Người dùng có vai trò chủ cửa hàng.}
+\textbf{Luồng sự kiện chính} &
+\begin{enumerate}[leftmargin=*,nosep]
+  \item Chủ cửa hàng mở trang Báo cáo, thẻ Doanh thu, chọn khoảng ngày và cách nhóm theo ngày, tuần hoặc tháng.
+  \item Hệ thống tổng hợp các đơn đã hoàn thành trong kỳ (không tính đơn đã hủy, có tính đơn còn nợ) và hiển thị số đơn, doanh thu từng kỳ cùng tổng.
+  \item Chủ cửa hàng bấm Tải sổ doanh thu (Excel).
+  \item Hệ thống tạo tệp theo mẫu S1a-HKD: phần đầu thông tin hộ kinh doanh, mỗi ngày có bán một dòng, dòng tổng cộng, ngày lập và chữ ký; trình duyệt tải tệp về.
+\end{enumerate} \\ \hline
+\textbf{Luồng sự kiện phát sinh} &
+\begin{enumerate}[leftmargin=*,nosep,label=\alph*.]
+  \item Ngày kết thúc trước ngày bắt đầu: hệ thống báo lỗi.
+  \item Chưa cấu hình thông tin hộ kinh doanh: tệp in dòng chấm để ghi tay.
+  \item Người dùng không phải chủ cửa hàng: hệ thống từ chối.
+\end{enumerate} \\ \hline
+\ucrow{Hậu điều kiện}{Không thay đổi dữ liệu. Số liệu trong tệp Excel khớp với số liệu trên màn hình.}
+\end{longtable}
+
+\section{Đặc tả use case Xem nhật ký lỗi hệ thống}
+\begin{longtable}{|p{3.3cm}|p{11.2cm}|}
+\caption{Đặc tả use case Xem nhật ký lỗi hệ thống}\\ \hline \endfirsthead \hline \endhead
+\ucrow{Mã use case}{UC-T05}
+\ucrow{Tác nhân}{Quản trị viên}
+\ucrow{Tiền điều kiện}{Người dùng có vai trò quản trị viên; đã có lỗi bất ngờ được ghi lại.}
+\textbf{Luồng sự kiện chính} &
+\begin{enumerate}[leftmargin=*,nosep]
+  \item Người dùng gặp lỗi và báo mã lỗi dạng E-XXXXXX cho quản trị viên.
+  \item Quản trị viên mở trang Quản trị, mục Nhật ký lỗi hệ thống; hệ thống hiển thị các lỗi chưa xử lý, mới nhất trước, kèm số lỗi chưa xử lý.
+  \item Quản trị viên tìm mã lỗi, xem chi tiết gồm thời điểm, người dùng, chức năng, loại lỗi và vết lỗi; có thể sao chép để gửi người sửa mã nguồn.
+  \item Sau khi sửa xong, quản trị viên bấm Đã xử lý.
+\end{enumerate} \\ \hline
+\textbf{Luồng sự kiện phát sinh} &
+\begin{enumerate}[leftmargin=*,nosep,label=\alph*.]
+  \item Lỗi tái diễn: quản trị viên bấm Mở lại để chuyển lỗi về trạng thái chưa xử lý.
+\end{enumerate} \\ \hline
+\ucrow{Hậu điều kiện}{Lỗi được đánh dấu đã xử lý kèm người và thời điểm xử lý.}
+\end{longtable}
+
+\section{Biểu đồ hoạt động nhập hàng và kiểm kê}
+Hình \ref{fig:act_nhap_hang} và Hình \ref{fig:act_kiem_ke} là biểu đồ hoạt động của hai nghiệp vụ kho được đặc tả ở mục \ref{section:2.3}. Cả hai nghiệp vụ đều khóa dòng sản phẩm trước khi thay đổi tồn và ghi một dòng sổ kho cho mỗi thay đổi.
+
+% NGUỒN HÌNH: docs/diagram/report/activity-04-nhap-hang.mmd -> Hinhve/activity_nhap_hang.png
+\hinhve[0.6]{activity_nhap_hang.png}{Biểu đồ hoạt động nhập hàng}{fig:act_nhap_hang}
+
+% NGUỒN HÌNH: docs/diagram/report/activity-05-kiem-ke.mmd -> Hinhve/activity_kiem_ke.png
+\hinhve[0.55]{activity_kiem_ke.png}{Biểu đồ hoạt động kiểm kê}{fig:act_kiem_ke}
+
+\end{document}

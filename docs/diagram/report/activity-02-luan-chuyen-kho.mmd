@@ -1,0 +1,14 @@
+%% ACTIVITY – LUÂN CHUYỂN HÀNG HOÁ VÀ SỔ KHO (Chương 2, mục 2.2.3 – Hình "activity_kho.png")
+%% Mọi biến động tồn đều đi qua "Ghi sổ kho" (StockLedger) – D10. Cảnh báo khi tồn <= ngưỡng (F12).
+flowchart TD
+    S((Bắt đầu)) --> T{Loại nghiệp vụ}
+    T -- Tạo sản phẩm có tồn đầu --> A1[Tồn đầu kỳ: +SL<br/>OPENING]
+    T -- NPP giao hàng --> A2[Tạo phiếu nhập: +SL<br/>RECEIPT, cập nhật giá nhập]
+    T -- Bán hàng --> A3[Xác nhận đơn: −SL<br/>SALE]
+    T -- Khách trả hàng / lập nhầm --> A4[Chủ huỷ đơn: +SL<br/>CANCEL_SALE]
+    T -- Đếm thực tế khác hệ thống --> A5[Chủ kiểm kê: ±chênh lệch<br/>ADJUSTMENT]
+    A1 & A2 & A3 & A4 & A5 --> L[Khoá dòng sản phẩm<br/>tồn mới = tồn cũ + thay đổi<br/>ghi 1 dòng sổ kho kèm tồn sau]
+    L --> C{Tồn ≤ ngưỡng sắp hết?}
+    C -- Có --> W[Hiện trong danh sách cảnh báo<br/>sắp hết / hết hàng]
+    C -- Không --> E((Kết thúc))
+    W --> P[Chủ lên kế hoạch nhập hàng] --> E

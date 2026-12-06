@@ -1,0 +1,112 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+% =====================================================================
+% CHƯƠNG 5 – CÁC GIẢI PHÁP VÀ ĐÓNG GÓP NỔI BẬT (mẫu: tối thiểu 5 trang)
+% Mỗi mục: (i) vấn đề, (ii) giải pháp, (iii) kết quả. Không lặp lại nội dung chương trước.
+% Nguồn: docs/decisions.md (D09, D10, D11, D13, D15, D22, D23), docs/NGHIEP_VU.md, docs/review/kich-ban-xau.md.
+% =====================================================================
+
+Các chương trước đã trình bày yêu cầu, công nghệ và thiết kế tổng thể của hệ thống. Chương này trình bày năm giải pháp mà sinh viên đánh giá là đóng góp quan trọng nhất của đồ án: cơ chế bán hàng nhất quán khi nhiều người bán đồng thời (mục \ref{section:5.1}), sổ kho làm nguồn sự thật cho tồn kho (mục \ref{section:5.2}), mô hình phân quyền kết hợp đổi người bằng PIN trên máy dùng chung (mục \ref{section:5.3}), cơ chế xử lý lỗi tập trung và kiểm tra dữ liệu hai phía (mục \ref{section:5.4}), và phương pháp truy vết yêu cầu nhằm tránh làm thừa chức năng (mục \ref{section:5.5}).
+
+\section{Bán hàng nhất quán khi nhiều người bán đồng thời}
+\label{section:5.1}
+
+\subsection{Vấn đề}
+Tồn kho đúng là yêu cầu ưu tiên số một của chủ cửa hàng. Tuy nhiên, cửa hàng có ba người bán, mỗi người có thể bán từ máy tính tại quầy hoặc từ điện thoại khi đi giao hàng, nên hai đơn hàng chứa cùng một sản phẩm có thể được xác nhận gần như cùng lúc. Nếu xử lý theo cách đơn giản là đọc số tồn, so sánh với số lượng bán rồi ghi số tồn mới, hai yêu cầu có thể cùng đọc được số tồn là 1, cùng kết luận còn đủ hàng và cùng trừ, khiến cửa hàng bán hai sản phẩm trong khi chỉ có một. Đây chính là tình huống ``khách chờ rồi mới biết hết hàng'' mà hệ thống được xây dựng để loại bỏ, chỉ là xảy ra ở mức phần mềm.
+
+Vấn đề thứ hai là tính nguyên tử: lưu một đơn gồm nhiều thao tác ghi vào bốn bảng. Nếu lỗi xảy ra sau khi đã lưu đơn nhưng trước khi trừ kho, dữ liệu sẽ mâu thuẫn. Vấn đề thứ ba xuất hiện sau đợt kiểm thử các trường hợp bất thường: khi chủ cửa hàng bấm hủy đơn hai lần liên tiếp hoặc hai người cùng hủy một đơn, cả hai yêu cầu đều đọc được trạng thái ``hoàn thành'' và đều hoàn kho, làm tồn kho tăng gấp đôi số hàng thực tế trả về. Tương tự, hai người cùng thu nợ một đơn có thể ghi đè số tiền của nhau.
+
+Vấn đề thứ tư mang tính thực tế: sổ sách có thể lệch với hàng trên kệ, ví dụ hệ thống ghi còn 0 nhưng thực tế vẫn còn hàng do chưa nhập phiếu. Nếu hệ thống chặn tuyệt đối, người bán không thể bán món hàng đang cầm trên tay, và sẽ quay lại ghi sổ tay.
+
+\subsection{Giải pháp}
+Giải pháp gồm năm thành phần phối hợp. Thành phần thứ nhất là \textbf{giao dịch khai báo}: toàn bộ phương thức xác nhận đơn được đánh dấu \texttt{@Transactional}, nên mọi thao tác ghi đơn, dòng đơn, tồn kho và sổ kho cùng thành công hoặc cùng bị hủy.
+
+Thành phần thứ hai là \textbf{khóa bi quan mức dòng, khóa trước rồi mới đọc}. Trước khi kiểm tra tồn, hệ thống khóa các dòng sản phẩm có trong đơn bằng câu lệnh \texttt{SELECT ... FOR UPDATE}. Yêu cầu thứ hai muốn khóa cùng sản phẩm phải chờ tới khi yêu cầu thứ nhất kết thúc giao dịch, và khi được đi tiếp sẽ đọc số tồn đã được cập nhật. Truy vấn khóa được khai báo trong kho dữ liệu sản phẩm như sau:
+
+\begin{lstlisting}[language=Java,basicstyle=\small\ttfamily,frame=single]
+@Lock(LockModeType.PESSIMISTIC_WRITE)
+@Query("select p from Product p where p.id in :ids order by p.id")
+List<Product> findAllByIdForUpdate(@Param("ids") Collection<Long> ids);
+\end{lstlisting}
+
+Thành phần thứ ba là \textbf{khóa theo thứ tự cố định}. Mệnh đề \texttt{order by p.id} bảo đảm mọi giao dịch khóa sản phẩm theo cùng thứ tự mã tăng dần. Nếu không có quy ước này, đơn A chứa sản phẩm 5 rồi 3 và đơn B chứa sản phẩm 3 rồi 5 có thể mỗi bên giữ một khóa và chờ khóa của bên kia, gây khóa chết. Trước khi khóa, số lượng được gộp theo sản phẩm, vì một đơn có thể có hai dòng cùng một sản phẩm với hai mức giá khác nhau; việc kiểm tra tồn phải dựa trên tổng số lượng.
+
+Thành phần thứ tư là \textbf{khóa dòng đơn khi thu nợ và hủy đơn}. Đơn được đọc kèm khóa, sau đó mới kiểm tra trạng thái đã hủy hay chưa. Với thứ tự này, yêu cầu hủy thứ hai phải chờ yêu cầu thứ nhất, rồi đọc được trạng thái ``đã hủy'' và bị từ chối, nên tồn kho chỉ được hoàn đúng một lần.
+
+Thành phần thứ năm là \textbf{cho phép vẫn bán có kiểm soát}. Khi thiếu hàng, hệ thống không tự lưu mà trả về danh sách sản phẩm thiếu kèm số cần và số còn. Người bán chủ động chọn ``vẫn bán'' khi chắc chắn hàng có trên kệ; khi đó tồn được phép âm, và số âm này là tín hiệu để chủ cửa hàng kiểm kê lại. Cách làm này giữ được nguyên tắc ``hệ thống không tự ý bán vượt tồn'' mà không cản trở công việc thực tế.
+
+\subsection{Kết quả đạt được}
+Với cơ chế trên, kịch bản hai máy cùng bán món cuối cùng cho kết quả đúng: một máy bán thành công, máy còn lại nhận cảnh báo thiếu hàng. Kịch bản hủy một đơn hai lần chỉ hoàn kho một lần. Do cửa hàng có quy mô nhỏ, thời gian chờ khóa trong thực tế gần như bằng không, người dùng không phải thực hiện lại thao tác như khi dùng khóa lạc quan. Quan trọng hơn, quy tắc ``khóa trước rồi mới đọc'' và ``khóa theo thứ tự mã'' được áp dụng thống nhất cho cả bán hàng, hủy đơn, nhập hàng và kiểm kê thông qua một phương thức dùng chung \texttt{CatalogService.lockProductsForUpdate}, nên các nghiệp vụ thêm sau này cũng thừa hưởng được.
+
+\section{Sổ kho làm nguồn sự thật cho tồn kho}
+\label{section:5.2}
+
+\subsection{Vấn đề}
+Cửa hàng chưa từng theo dõi tồn kho, vì vậy khi bắt đầu dùng hệ thống, sẽ có lúc số tồn trên màn hình khác với số hàng thực tế. Khi đó, chủ cửa hàng cần trả lời được câu hỏi ``vì sao hệ thống ghi còn 5 cái?''. Nếu hệ thống chỉ lưu một con số tồn hiện tại và các chức năng bán, nhập, hủy, kiểm kê đều tự cộng trừ vào con số đó, sẽ không có cách nào truy vết. Một vấn đề liên quan là giá: nếu báo cáo doanh thu và lợi nhuận tính bằng giá hiện tại của sản phẩm, thì khi cửa hàng tăng giá, doanh thu các tháng trước cũng thay đổi theo, dẫn tới sổ doanh thu xuất ra để kê khai thuế không còn khớp với lần xuất trước.
+
+\subsection{Giải pháp}
+Giải pháp là thiết kế sổ kho theo nguyên tắc \textbf{một cửa duy nhất}. Mọi thay đổi tồn kho, dù đến từ tạo sản phẩm có tồn đầu kỳ, bán hàng, hủy đơn, nhập hàng hay kiểm kê, đều phải đi qua một phương thức duy nhất là \texttt{StockLedger.record}. Phương thức này tính tồn mới, kiểm tra giới hạn, cập nhật tồn của sản phẩm và ghi một dòng vào bảng \texttt{stock\_movement} gồm loại biến động, số thay đổi có dấu, tồn sau biến động và chứng từ gốc. Chức năng sửa sản phẩm có chủ ý không cho sửa số tồn; muốn thay đổi tồn, người dùng phải nhập hàng hoặc kiểm kê để luôn có ``lý do'' trong sổ kho. Kiểm kê được thiết kế để người dùng nhập số đếm thực tế thay vì số chênh lệch, hệ thống tự tính chênh lệch, vì người lớn tuổi dễ nhầm dấu khi tự tính.
+
+Thiết kế này tạo ra một \textbf{bất biến} có thể kiểm chứng bất kỳ lúc nào: với mọi sản phẩm, số tồn hiện tại bằng tổng các số thay đổi trong sổ kho, và tồn sau của dòng sổ kho mới nhất bằng số tồn hiện tại. Bất biến được kiểm tra bằng một câu truy vấn SQL đơn giản, dùng làm bước kiểm tra trước mỗi lần phát hành phiên bản mới.
+
+Đối với vấn đề giá, mỗi dòng đơn lưu \textbf{bản chụp} tên sản phẩm, đơn vị tính, giá niêm yết, đơn giá bán thực tế và giá nhập tại thời điểm bán. Mọi báo cáo chỉ dùng bản chụp này. Việc lưu đồng thời giá niêm yết và giá bán thực tế còn cho phép biết đơn nào đã được giảm giá cho khách quen, đúng với thực tế thương lượng giá ở câu phỏng vấn số 9.
+
+\subsection{Kết quả đạt được}
+Màn hình kho cho phép xem 100 biến động gần nhất của từng sản phẩm, mỗi dòng cho biết loại biến động, chứng từ gốc là đơn hàng hay phiếu nhập nào, ghi chú kiểm kê và tồn sau đó là bao nhiêu. Dữ liệu demo gồm khoảng 145 đơn hàng trong 60 ngày cùng các phiếu nhập thỏa mãn bất biến tồn kho bằng tổng sổ kho. Báo cáo doanh thu, lợi nhuận gộp và sổ doanh thu Excel của các kỳ đã qua không thay đổi khi giá sản phẩm thay đổi. Sổ kho cũng là cơ sở để xây dựng chức năng hủy phiếu nhập trong tương lai mà không phải thay đổi thiết kế.
+
+\section{Phân quyền ba vai trò và đổi người bằng PIN trên máy dùng chung}
+\label{section:5.3}
+
+\subsection{Vấn đề}
+Khảo sát đưa ra hai yêu cầu tưởng như mâu thuẫn. Một mặt, chủ cửa hàng yêu cầu bảo mật thông tin doanh thu, nghĩa là hệ thống cần biết ai đang dùng để giới hạn quyền. Mặt khác, ba người dùng chung một máy tính tại quầy; khi đông khách, việc đăng xuất rồi đăng nhập lại bằng tên và mật khẩu mỗi lần đổi người bán là không khả thi, nhất là với người lớn tuổi. Phiếu giao nhiệm vụ ban đầu đề xuất một tài khoản chung cho cả cửa hàng, cho phép chọn người bán từ danh sách khi lập đơn. Cách này nhanh nhưng không bảo vệ được doanh thu, và người bán có thể chọn nhầm tên làm sai số liệu. Ngoài ra, sau đợt kiểm thử, một lỗ hổng khác được phát hiện: khi quản trị viên khóa tài khoản của một người đang đăng nhập, người đó vẫn tiếp tục sử dụng được tới khi phiên hết hạn sau 12 giờ.
+
+\subsection{Giải pháp}
+Giải pháp gồm ba phần. Phần thứ nhất là \textbf{mô hình ba vai trò}. Quản trị viên chỉ quản lý tài khoản và xem nhật ký lỗi, không truy cập nghiệp vụ. Chủ cửa hàng có toàn quyền nghiệp vụ và là vai trò duy nhất xem được báo cáo, hủy đơn đã hoàn thành, kiểm kê, sửa danh mục và giảm số tiền khách đã trả. Nhân viên được bán hàng, thu nợ theo chiều tăng, nhập hàng và xem kho. Toàn bộ quy tắc được khai báo tập trung trong một lớp cấu hình Spring Security theo địa chỉ và phương thức HTTP, kiểm tra ở phía máy chủ; giao diện chỉ ẩn nút để gọn, không phải để bảo mật.
+
+Phần thứ hai là \textbf{đổi người bằng PIN}, lấy ý tưởng từ máy tính tiền ở siêu thị. Máy tại quầy đăng nhập một lần trong ngày; góc màn hình luôn hiện ``Đang bán: tên người''. Muốn đổi người, người dùng bấm vào tên, chọn tên mình và gõ PIN bốn chữ số. Máy chủ kiểm tra PIN đã băm bcrypt rồi thay thông tin người dùng trong phiên hiện tại, không tạo phiên mới. Mọi đơn hàng sau đó tự ghi người bán là người vừa đổi sang, nên không còn ô chọn người bán dễ nhầm. Để chống dò PIN, hệ thống khóa chức năng đổi người năm phút sau năm lần nhập sai liên tiếp; mọi trường hợp thất bại đều trả về cùng một thông báo ``PIN không đúng'' để không tiết lộ tài khoản nào tồn tại hay bị khóa. Quản trị viên không có PIN nên không thể đổi sang tài khoản quản trị bằng cách này. Trên điện thoại, mỗi người đăng nhập bằng tài khoản riêng với chức năng ghi nhớ 30 ngày.
+
+Phần thứ ba là \textbf{làm mới thông tin tài khoản ở mỗi yêu cầu}. Một bộ lọc được đặt trước bộ lọc phân quyền, đọc lại tài khoản theo khóa chính ở mỗi yêu cầu. Nếu tài khoản đã bị khóa, phiên bị hủy, cookie ghi nhớ bị xóa và người dùng được chuyển về trang đăng nhập với thông báo tài khoản vừa bị khóa. Nếu vai trò thay đổi, thông tin trong phiên được cập nhật ngay. Chi phí là một truy vấn theo khóa chính mỗi yêu cầu, không đáng kể ở quy mô cửa hàng.
+
+Thiết kế dữ liệu hỗ trợ mô hình này bằng cách tách \textit{tài khoản} và \textit{người bán} thành hai bảng nối một – một. Khi một nhân viên nghỉ việc, tài khoản bị khóa nhưng tên người bán vẫn còn trên các đơn hàng cũ.
+
+\subsection{Kết quả đạt được}
+Mô hình giải quyết đồng thời yêu cầu bảo mật doanh thu và ràng buộc dùng chung máy. Thao tác đổi người mất khoảng hai giây, ít hơn nhiều so với đăng xuất và đăng nhập. Số liệu doanh thu theo người bán trở nên đáng tin cậy hơn vì không còn bước chọn tay. Nhân viên gọi trực tiếp API báo cáo, hủy đơn, kiểm kê hay sửa sản phẩm đều bị từ chối; tài khoản bị khóa mất quyền truy cập ngay ở thao tác tiếp theo. Sinh viên cũng ghi nhận trung thực một giới hạn: người giữ quyền quản trị cơ sở dữ liệu về mặt kỹ thuật vẫn đọc được dữ liệu; phân quyền chỉ có hiệu lực ở tầng ứng dụng.
+
+\section{Xử lý lỗi tập trung và kiểm tra dữ liệu hai phía}
+\label{section:5.4}
+
+\subsection{Vấn đề}
+Phiên bản đầu tiên của hệ thống chạy tốt với các thao tác thông thường, nhưng khi đồng nghiệp đóng vai người kiểm thử thử các trường hợp bất thường, nhiều lỗi đã lộ ra. Thứ nhất, ô nhập tiền trên giao diện loại bỏ ký tự không phải số rồi chuyển thành số, nên khi gõ ``abc'' giá bán thành 0 đồng, gõ ``1tr5'' thành 15 đồng, gõ ``1.5'' thành 15 đồng; tiền khách trả bị gõ nhầm chữ biến đơn thành ``nợ toàn bộ''. Thứ hai, giá trị quá lớn làm tràn cột cơ sở dữ liệu nhưng người dùng nhận thông báo ``dữ liệu bị trùng''. Thứ ba, số lượng có ba chữ số thập phân bị cơ sở dữ liệu tự làm tròn, làm sổ kho lệch với thành tiền. Thứ tư, khi xảy ra lỗi lập trình bất ngờ, người dùng chỉ thấy ``Lỗi 500'', không ai biết lỗi gì và lỗi không được ghi lại ở đâu. Thứ năm, các thông báo lỗi kiểm tra dữ liệu hiện bằng tiếng Anh với tên trường kỹ thuật như \texttt{items[0].quantity}.
+
+\subsection{Giải pháp}
+Sinh viên tiến hành rà soát có hệ thống các kịch bản bất thường, chia thành năm nhóm: xóa dữ liệu đang được dùng, nhập sai kiểu dữ liệu, lỗi chưa được xử lý, thao tác đồng thời và tài khoản – quyền – tiền. Tổng cộng 47 kịch bản được liệt kê cùng hành vi mong đợi và mức độ nghiêm trọng. Từ đó, giải pháp được xây dựng theo ba lớp.
+
+Lớp thứ nhất là \textbf{kiểm tra dữ liệu ở cả hai phía}. Phía giao diện, ô số được lọc ký tự ngay khi gõ hoặc dán theo loại ô (tiền chỉ nhận chữ số và dấu chấm ngăn nghìn, số lượng nhận thêm dấu phẩy thập phân, số điện thoại nhận các ký tự hợp lệ). Hai hàm dùng chung kiểm tra tiền và số lượng trả về giá trị hoặc lý do lỗi; có lỗi thì ô được tô đỏ và yêu cầu không được gửi, hệ thống không bao giờ tự đoán số từ dữ liệu sai. Phía máy chủ, mọi trường tiền và số lượng đều khai báo ràng buộc số chữ số và giá trị tối đa từ một lớp hằng số dùng chung: tiền là số nguyên không quá 10 tỷ đồng, số lượng tối đa hai chữ số thập phân và không quá một triệu, tổng một chứng từ không quá 1.000 tỷ, tồn không quá 1 tỷ. Các giới hạn được chọn vừa đủ lớn cho cửa hàng và vừa khớp kiểu cột, nhờ đó lỗi gõ thừa số 0 được phát hiện sớm thay vì làm tràn cột.
+
+Lớp thứ hai là \textbf{bộ xử lý lỗi tập trung}. Một lớp \texttt{@RestControllerAdvice} bắt mọi loại ngoại lệ và chuyển thành định dạng JSON thống nhất gồm mã lỗi, thông báo tiếng Việt và chi tiết. Lỗi kiểm tra dữ liệu được đổi tên trường sang tiếng Việt, ví dụ ``Dòng 1 – Số lượng: phải lớn hơn 0''; dữ liệu sai kiểu được báo ``phải là số'' kèm giá trị đã nhận; lỗi ràng buộc cơ sở dữ liệu được phân loại thành trùng dữ liệu, vượt giới hạn hoặc dữ liệu đang được dùng; lỗi chờ khóa quá lâu được báo ``dữ liệu vừa được người khác thay đổi''. Các mã lỗi nghiệp vụ cụ thể như sản phẩm đã ngừng kinh doanh, nhóm hàng còn sản phẩm, nhân viên không được giảm số đã trả được ném từ tầng nghiệp vụ kèm câu thông báo rõ ràng.
+
+Lớp thứ ba là \textbf{nhật ký lỗi cho quản trị viên}. Với lỗi bất ngờ, bộ xử lý sinh một mã ngắn dạng \texttt{E-7K3M9Q} từ bộ ký tự loại bỏ các ký tự dễ nhầm như 0 và O, 1 và I, vì người dùng thường đọc mã qua điện thoại. Lỗi được ghi vào bảng \texttt{error\_log} kèm thời điểm, người dùng, chức năng, loại lỗi và vết lỗi, bằng một giao dịch riêng để không bị hủy theo giao dịch nghiệp vụ đã thất bại. Người dùng chỉ thấy thông báo ``Đã xảy ra lỗi hệ thống (mã E-7K3M9Q), lỗi đã được ghi lại cho quản trị viên'', không thấy chi tiết kỹ thuật. Quản trị viên tra mã trên trang nhật ký lỗi, xem vết lỗi và đánh dấu đã xử lý. Hình \ref{fig:seq_loi} mô tả luồng xử lý này.
+
+% NGUỒN HÌNH: docs/diagram/sequence/09-xu-ly-loi-bat-ngo.mmd -> Hinhve/seq_xu_ly_loi.png
+\hinhve[1.0]{seq_xu_ly_loi.png}{Biểu đồ trình tự xử lý lỗi bất ngờ và nhật ký lỗi}{fig:seq_loi}
+
+Cùng đợt rà soát, quy tắc ``xóa'' danh mục cũng được làm rõ. Ẩn nhà phân phối được cho phép dù còn sản phẩm, vì hàng tồn của nhà phân phối đã ngừng hợp tác vẫn phải bán hết; sản phẩm giữ nguyên tên nhà phân phối cũ. Ẩn nhóm hàng bị chặn khi còn sản phẩm đang kinh doanh, vì nhóm hàng là trường bắt buộc dùng để lọc. Mọi mục đã ẩn đều khôi phục được. Lỗi nghiêm trọng ``sửa sản phẩm làm mất nhà phân phối đã ngừng hợp tác'' cũng được phát hiện và sửa trong đợt này.
+
+\subsection{Kết quả đạt được}
+Sau khi áp dụng, toàn bộ 47 kịch bản bất thường có hành vi xác định, được ghi thành tài liệu dùng làm bộ kiểm thử hồi quy. Ứng dụng không dừng khi gặp lỗi bất ngờ; chỉ yêu cầu đang xử lý thất bại và không để lại dữ liệu lưu dở. Mọi thông báo lỗi đều bằng tiếng Việt và chỉ rõ trường bị sai. Điểm quan trọng hơn là tính tự động: vì lỗi được xử lý tập trung và giới hạn được khai báo ở một nơi, các chức năng thêm vào sau này tự động được bảo vệ mà không cần viết lại phần bắt lỗi.
+
+\section{Truy vết yêu cầu để tránh làm thừa chức năng}
+\label{section:5.5}
+
+\subsection{Vấn đề}
+Nguyên nhân cửa hàng bỏ phần mềm cũ là quá nhiều chức năng. Trong quá trình làm đồ án, các đề xuất bổ sung chức năng xuất hiện từ nhiều nguồn: ví dụ minh họa trong chính câu hỏi phỏng vấn, biểu đồ use case tham khảo từ dự án của đồng nghiệp ở một công ty khác, và ý tưởng của chính sinh viên. Nếu không phân biệt nguồn gốc, các đề xuất này dễ được xem nhầm là yêu cầu của khách hàng, và sản phẩm sẽ lặp lại sai lầm của phần mềm cũ. Một ví dụ cụ thể là biểu đồ use case tham khảo có chức năng cảnh báo ``hàng đầy kho'' và quản lý biến thể sản phẩm, vốn là nhu cầu của doanh nghiệp khác.
+
+\subsection{Giải pháp}
+Sinh viên áp dụng một quy trình quản lý yêu cầu gồm ba công cụ đơn giản. Công cụ thứ nhất là \textbf{gắn nhãn nguồn cho mọi yêu cầu}: mỗi yêu cầu trong tài liệu đặc tả được ghi rõ nguồn là khách hàng xác nhận, phiếu giao nhiệm vụ, sinh viên đề xuất hay chưa rõ cần hỏi lại; tài liệu khảo sát phân biệt câu trả lời của khách với ví dụ do người hỏi đưa ra. Công cụ thứ hai là \textbf{nhật ký quyết định thiết kế}: mỗi quyết định quan trọng được ghi theo cấu trúc bối cảnh – quyết định – lý do, kể cả các quyết định không làm, như không quản lý biến thể, không cảnh báo hàng đầy, không lưu đơn nháp vào cơ sở dữ liệu. Tới thời điểm hoàn thành, hệ thống có 23 quyết định được ghi lại. Công cụ thứ ba là \textbf{bảng truy vết} từ câu phỏng vấn tới yêu cầu, quyết định, mã nguồn và ca kiểm thử, cùng một tài liệu đặc tả nghiệp vụ liệt kê các bất biến hệ thống phải giữ, phục vụ người bảo trì về sau.
+
+\subsection{Kết quả đạt được}
+Mọi chức năng trong hệ thống đều truy được về một câu phỏng vấn hoặc một mục trong phiếu giao nhiệm vụ; các chức năng do sinh viên đề xuất như lợi nhuận gộp hay đổi người bằng PIN được đánh dấu rõ để xác nhận lại với cửa hàng khi dùng thử. Hệ thống chỉ có năm phân hệ và bảy màn hình, ít hơn đáng kể so với các phần mềm thương mại. Nhật ký quyết định đồng thời là tài liệu trả lời phản biện và bàn giao: người tiếp nhận dự án có thể hiểu vì sao hệ thống được thiết kế như hiện tại mà không cần hỏi lại người phát triển.
+
+Chương này đã trình bày năm giải pháp nổi bật của đồ án. Hai giải pháp đầu bảo đảm tính đúng đắn của tồn kho và số liệu tiền, giải quyết vấn đề ưu tiên nhất của khách hàng. Giải pháp thứ ba dung hòa yêu cầu bảo mật với thực tế dùng chung máy. Giải pháp thứ tư nâng độ tin cậy của hệ thống trước các trường hợp bất thường. Giải pháp thứ năm giữ cho sản phẩm đơn giản và đúng nhu cầu. Chương cuối cùng tổng kết kết quả và đề xuất hướng phát triển.
+
+\end{document}

@@ -1,0 +1,92 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+% =====================================================================
+% CHƯƠNG 3 – NỀN TẢNG LÝ THUYẾT VÀ CÔNG NGHỆ SỬ DỤNG (mẫu: không quá 10 trang)
+% Yêu cầu của mẫu: mỗi công nghệ phải nói rõ (i) giải quyết yêu cầu nào ở Chương 2,
+% (ii) các phương án thay thế, (iii) lý do lựa chọn; có trích dẫn tài liệu.
+% =====================================================================
+
+Chương \ref{chapter:Related_works} đã xác định các yêu cầu chức năng và phi chức năng của hệ thống, trong đó nổi bật là yêu cầu về tính nhất quán của tồn kho khi nhiều người bán cùng lúc, bảo mật doanh thu theo vai trò, dùng được trên điện thoại và xuất sổ doanh thu ra Excel. Chương này trình bày nền tảng lý thuyết và các công nghệ được lựa chọn để đáp ứng những yêu cầu đó. Mục \ref{section:3.1} trình bày lý thuyết về giao dịch và điều khiển tương tranh; các mục tiếp theo lần lượt trình bày công nghệ phía máy chủ, cơ sở dữ liệu, xử lý tệp Excel và giao diện. Bảng \ref{table:tong_hop_cong_nghe} ở cuối chương tổng hợp các lựa chọn.
+
+\section{Giao dịch và điều khiển tương tranh}
+\label{section:3.1}
+
+Yêu cầu quan trọng nhất của hệ thống là số liệu tồn kho phải luôn đúng. Khi lưu một đơn hàng, hệ thống thực hiện nhiều thao tác ghi: tạo bản ghi đơn, tạo các dòng đơn, trừ tồn kho từng sản phẩm và ghi sổ kho. Nếu một thao tác thất bại giữa chừng mà các thao tác trước đã được ghi, dữ liệu sẽ ở trạng thái mâu thuẫn, ví dụ đơn đã lưu nhưng kho chưa trừ. Khái niệm \textit{giao dịch} (transaction) giải quyết vấn đề này. Theo Gray và Reuter \cite{gray1993}, một giao dịch có bốn tính chất ACID: (i) tính nguyên tử (Atomicity) – mọi thao tác trong giao dịch cùng thành công hoặc cùng bị hủy; (ii) tính nhất quán (Consistency) – giao dịch đưa dữ liệu từ một trạng thái hợp lệ sang một trạng thái hợp lệ khác; (iii) tính cô lập (Isolation) – các giao dịch chạy đồng thời không thấy trạng thái trung gian của nhau; và (iv) tính bền vững (Durability) – kết quả của giao dịch đã xác nhận không bị mất.
+
+Tính cô lập không được bảo đảm tuyệt đối ở mức mặc định của các hệ quản trị cơ sở dữ liệu. MySQL với bộ máy lưu trữ InnoDB dùng mức cô lập mặc định là REPEATABLE READ \cite{mysqlisolation}, ở mức này hai giao dịch có thể cùng đọc số tồn của một sản phẩm là 1, cùng kết luận còn đủ hàng và cùng trừ, dẫn đến bán vượt số hàng đang có. Đây là hiện tượng \textit{cập nhật bị mất} (lost update). Có hai cách tiếp cận phổ biến để ngăn hiện tượng này \cite{fowler2002}. Cách thứ nhất là \textit{khóa lạc quan} (optimistic locking): mỗi bản ghi có số phiên bản, khi ghi thì kiểm tra phiên bản chưa đổi, nếu đã đổi thì báo xung đột và yêu cầu thử lại. Cách thứ hai là \textit{khóa bi quan} (pessimistic locking): giao dịch khóa bản ghi ngay khi đọc bằng câu lệnh \texttt{SELECT ... FOR UPDATE}, các giao dịch khác muốn đọc để sửa phải chờ tới khi khóa được giải phóng \cite{mysqllocking}.
+
+Đồ án lựa chọn khóa bi quan cho các thao tác thay đổi tồn kho và thay đổi trạng thái đơn hàng. Lý do là ở cửa hàng, xác suất hai người cùng bán một sản phẩm ở cùng thời điểm thấp, nên thời gian chờ khóa gần như bằng không; trong khi đó, nếu dùng khóa lạc quan, người bán sẽ phải nhận thông báo xung đột và thao tác lại, gây khó hiểu cho người dùng lớn tuổi. Khóa bi quan có nguy cơ \textit{khóa chết} (deadlock) khi hai giao dịch khóa cùng một tập bản ghi theo thứ tự khác nhau; đồ án phòng tránh bằng cách luôn khóa các sản phẩm theo thứ tự mã định danh tăng dần. Cách áp dụng cụ thể được trình bày ở mục \ref{section:5.1}.
+
+\section{Kiến trúc REST và Spring Boot}
+\label{section:3.2}
+
+\subsection{Kiến trúc REST}
+Hệ thống cần phục vụ hai loại thiết bị là máy tính tại quầy và điện thoại, đồng thời cho phép thay đổi công nghệ giao diện mà không ảnh hưởng tới nghiệp vụ, vì phần giao diện do một người khác phát triển. Kiểu kiến trúc REST do Fielding đề xuất \cite{fielding2000} đáp ứng yêu cầu này: máy chủ cung cấp tài nguyên qua các địa chỉ URL, giao diện thao tác với tài nguyên qua các phương thức HTTP như GET, POST, PUT, PATCH, DELETE và trao đổi dữ liệu dạng JSON. Máy chủ và giao diện chỉ phụ thuộc nhau qua hợp đồng API, nhờ đó có thể phát triển độc lập. Phương án thay thế là kết xuất giao diện phía máy chủ bằng các bộ khuôn mẫu như Thymeleaf; phương án này đơn giản hơn nhưng gắn chặt giao diện với mã Java, khó phân công cho người làm giao diện riêng, nên không được chọn.
+
+\subsection{Spring Boot}
+Spring Boot là bộ khung phát triển ứng dụng Java dựa trên Spring Framework, cung cấp cơ chế tự cấu hình, máy chủ web Tomcat nhúng và các gói khởi đầu (starter) cho từng nhu cầu như web, truy cập dữ liệu, bảo mật, kiểm tra dữ liệu \cite{springboot}. Ứng dụng Spring Boot được đóng gói thành một tệp chạy được, phù hợp để triển khai trên một máy chủ duy nhất. Spring sử dụng cơ chế \textit{tiêm phụ thuộc} (dependency injection): các thành phần như Controller, Service, Repository được khai báo bằng chú thích và được bộ khung tự khởi tạo, nối với nhau; cơ chế \textit{quản lý giao dịch khai báo} cho phép đánh dấu một phương thức bằng \texttt{@Transactional} để toàn bộ phương thức chạy trong một giao dịch, tự hủy khi có ngoại lệ.
+
+Spring Boot đáp ứng các yêu cầu sau ở Chương \ref{chapter:Related_works}: (i) xây dựng REST API cho năm phân hệ; (ii) bảo đảm lưu đơn và trừ kho trong cùng giao dịch nhờ \texttt{@Transactional}; (iii) tích hợp sẵn bảo mật và kiểm tra dữ liệu. Các phương án thay thế gồm Node.js với Express, Python với Django hoặc ASP.NET Core. Đồ án chọn Spring Boot vì phiếu giao nhiệm vụ yêu cầu ngôn ngữ Java, hệ sinh thái có sẵn đầy đủ thành phần cần thiết, tài liệu chính thức chi tiết và cơ chế giao dịch khai báo trưởng thành. Phiên bản sử dụng là Spring Boot 3.5 trên Java 17.
+
+\subsection{Kiểm tra dữ liệu đầu vào với Jakarta Bean Validation}
+Yêu cầu dễ dùng đòi hỏi mọi dữ liệu sai phải được báo lỗi rõ ràng, còn yêu cầu đúng đắn đòi hỏi máy chủ không tin dữ liệu gửi từ trình duyệt. Jakarta Bean Validation \cite{beanvalidation} cho phép khai báo ràng buộc ngay trên lớp dữ liệu bằng các chú thích như \texttt{@NotNull}, \texttt{@Size}, \texttt{@Digits} (giới hạn số chữ số phần nguyên và phần thập phân), \texttt{@DecimalMax}, \texttt{@Pattern}. Khi một yêu cầu vi phạm ràng buộc, Spring ném ngoại lệ chứa danh sách trường lỗi; đồ án bắt ngoại lệ này ở một chỗ duy nhất để chuyển thành thông báo tiếng Việt kèm tên trường. Phương án thay thế là tự viết câu lệnh kiểm tra trong từng hàm xử lý, vốn dài dòng và dễ bỏ sót.
+
+\section{Spring Security và bảo mật ứng dụng web}
+\label{section:3.3}
+
+Yêu cầu bảo mật doanh thu được hiện thực bằng Spring Security \cite{springsecurity}, bộ khung xác thực và phân quyền tiêu chuẩn của hệ sinh thái Spring. Spring Security xử lý mỗi yêu cầu HTTP qua một chuỗi bộ lọc: bộ lọc xác thực kiểm tra người dùng là ai, bộ lọc phân quyền kiểm tra người đó có được truy cập địa chỉ đang gọi hay không. Đồ án sử dụng bốn tính năng chính. Thứ nhất là \textit{đăng nhập bằng biểu mẫu và phiên làm việc}: sau khi đăng nhập, máy chủ lưu thông tin người dùng trong phiên, trình duyệt giữ mã phiên trong cookie. Thứ hai là \textit{ghi nhớ đăng nhập} (remember-me): cookie có chữ ký cho phép tự đăng nhập lại trong 30 ngày trên điện thoại. Thứ ba là \textit{phân quyền theo vai trò} theo địa chỉ và phương thức HTTP, khai báo tập trung trong một lớp cấu hình. Thứ tư là \textit{chống CSRF}: mọi yêu cầu thay đổi dữ liệu phải gửi kèm mã chống giả mạo.
+
+Mật khẩu và PIN được băm bằng thuật toán bcrypt \cite{provos1999}. Bcrypt là hàm băm có \textit{muối} ngẫu nhiên và \textit{hệ số chi phí} điều chỉnh được, làm cho việc thử mật khẩu hàng loạt trở nên tốn kém; đây là thuật toán được Spring Security khuyến nghị. Ngoài ra, đồ án tham chiếu danh sách mười rủi ro bảo mật phổ biến nhất của OWASP \cite{owasp2021} để rà soát các lỗ hổng như kiểm soát truy cập sai, chèn mã và cấu hình bảo mật sai.
+
+Phương án thay thế cho phiên làm việc là xác thực không trạng thái bằng mã JWT. JWT phù hợp với hệ thống nhiều dịch vụ hoặc ứng dụng di động riêng, nhưng làm phức tạp việc thu hồi quyền ngay lập tức khi khóa tài khoản và việc đổi người dùng trên máy chung. Với một ứng dụng web duy nhất, phiên làm việc đơn giản và an toàn hơn, nên được lựa chọn.
+
+\section{Cơ sở dữ liệu MySQL, JPA và Flyway}
+\label{section:3.4}
+
+\subsection{Hệ quản trị cơ sở dữ liệu MySQL}
+Dữ liệu của cửa hàng có cấu trúc rõ ràng và quan hệ chặt chẽ: sản phẩm thuộc nhóm hàng, dòng đơn thuộc đơn, sổ kho tham chiếu sản phẩm. Cơ sở dữ liệu quan hệ phù hợp với loại dữ liệu này nhờ khóa ngoại, ràng buộc CHECK và giao dịch ACID. Phiếu giao nhiệm vụ yêu cầu cơ sở dữ liệu quan hệ; đồ án chọn MySQL 8 với bộ máy InnoDB vì hỗ trợ đầy đủ giao dịch, khóa mức dòng, kiểu số thập phân chính xác \texttt{DECIMAL} để lưu tiền và số lượng, đồng thời phổ biến trên các dịch vụ máy chủ giá rẻ. PostgreSQL là phương án thay thế có tính năng tương đương; MySQL được chọn vì sinh viên đã quen thuộc và phiếu giao nhiệm vụ đã ghi. Cơ sở dữ liệu NoSQL như MongoDB không được chọn vì yêu cầu giao dịch nhiều bảng và ràng buộc toàn vẹn là trọng tâm của bài toán.
+
+\subsection{JPA, Hibernate và Spring Data JPA}
+\gls{JPA} là đặc tả của Java về \gls{ORM}, cho phép ánh xạ lớp Java sang bảng dữ liệu bằng chú thích như \texttt{@Entity}, \texttt{@Table}, \texttt{@ManyToOne}. Hibernate là bản cài đặt phổ biến nhất của JPA \cite{hibernate}; Hibernate theo dõi các đối tượng đã nạp trong một giao dịch và tự sinh câu lệnh cập nhật khi giao dịch kết thúc. Spring Data JPA \cite{springdatajpa} bổ sung lớp kho dữ liệu (repository): người lập trình chỉ cần khai báo giao diện với tên phương thức theo quy ước, ví dụ \texttt{findByActiveTrueOrderByNameAsc}, hoặc viết truy vấn bằng chú thích \texttt{@Query}; chú thích \texttt{@Lock(PESSIMISTIC\_WRITE)} sinh câu lệnh \texttt{SELECT ... FOR UPDATE} để hiện thực khóa bi quan. Phương án thay thế là viết SQL trực tiếp qua JDBC hoặc dùng MyBatis; các phương án này kiểm soát câu lệnh tốt hơn nhưng tốn nhiều mã lặp. Đồ án dùng JPA cho thao tác thông thường và vẫn viết SQL thuần cho các truy vấn thống kê để kiểm soát hiệu năng.
+
+\subsection{Quản lý phiên bản cấu trúc dữ liệu với Flyway}
+Cấu trúc cơ sở dữ liệu thay đổi trong quá trình phát triển, ví dụ thêm vai trò người dùng hay thêm bảng nhật ký lỗi. Flyway \cite{flyway} quản lý các thay đổi này bằng các tệp SQL đánh số phiên bản như \texttt{V1\_\_init\_schema.sql}, \texttt{V2\_\_roles\_and\_pin.sql}; khi khởi động, ứng dụng tự chạy các tệp chưa được áp dụng và ghi lại lịch sử. Nhờ đó cơ sở dữ liệu trên máy phát triển, máy thử nghiệm và máy chủ thật luôn cùng cấu trúc. Phương án thay thế là để Hibernate tự tạo bảng từ lớp Java; cách này tiện khi bắt đầu nhưng không kiểm soát được ràng buộc CHECK, chỉ mục và có nguy cơ làm mất dữ liệu khi cấu trúc thay đổi, nên đồ án tắt chức năng này và chỉ dùng Flyway. Liquibase là công cụ tương tự Flyway nhưng dùng định dạng XML hoặc YAML; Flyway được chọn vì tệp SQL thuần dễ đọc và dễ đưa vào báo cáo.
+
+\section{Xuất tệp Excel với Apache POI}
+\label{section:3.5}
+Khách hàng xác nhận cần xuất bảng doanh thu theo kỳ ra Excel để phục vụ kê khai thuế. Đồ án sử dụng thư viện Apache POI \cite{poi} để tạo tệp định dạng \texttt{.xlsx}. POI cho phép tạo bảng tính, gộp ô, định dạng phông chữ, đường kẻ, định dạng số và ngày, nhờ đó tệp xuất ra giữ đúng bố cục mẫu sổ doanh thu S1a-HKD ban hành kèm Thông tư 152/2025/TT-BTC \cite{tt152}, đồng thời các ô tiền vẫn là kiểu số để người dùng cộng, lọc được trong Excel. Phương án thay thế là xuất tệp CSV; CSV đơn giản nhưng không giữ được bố cục mẫu và gặp lỗi phông chữ tiếng Việt khi mở bằng Excel, nên không đáp ứng yêu cầu.
+
+\section{Giao diện web đáp ứng với HTML, CSS, JavaScript và Bootstrap}
+\label{section:3.6}
+Phiếu giao nhiệm vụ yêu cầu giao diện xây dựng bằng HTML, CSS và JavaScript; khảo sát yêu cầu giao diện dùng được trên điện thoại. Kỹ thuật \textit{thiết kế đáp ứng} (responsive design) giải quyết yêu cầu này bằng cách dùng truy vấn phương tiện (media query) và bố cục linh hoạt để cùng một trang tự sắp xếp lại theo độ rộng màn hình \cite{mdnresponsive}. Đồ án sử dụng thư viện Bootstrap 5.3 \cite{bootstrap}, cung cấp hệ thống lưới, các thành phần giao diện như nút, biểu mẫu, hộp thoại, thông báo và các lớp tiện ích cho thiết kế đáp ứng. JavaScript thuần được dùng để gọi REST API qua hàm \texttt{fetch}, hiển thị dữ liệu và kiểm tra dữ liệu nhập trước khi gửi.
+
+Các phương án thay thế là các thư viện giao diện như React, Vue kết hợp Tailwind CSS. Các thư viện này mạnh hơn với ứng dụng có nhiều trạng thái phức tạp, nhưng đòi hỏi công cụ biên dịch và kiến thức riêng. Với bảy màn hình chủ yếu là biểu mẫu và bảng, HTML, CSS, JavaScript thuần kết hợp Bootstrap đủ đáp ứng, không cần bước biên dịch và giữ được toàn bộ hệ thống trong một ứng dụng duy nhất. Nhờ kiến trúc REST, giao diện có thể thay bằng thư viện khác trong tương lai mà không phải sửa phía máy chủ.
+
+\section{Công cụ kiểm thử}
+\label{section:3.7}
+Kiểm thử đơn vị được viết bằng JUnit 5 \cite{junit5} kết hợp thư viện Mockito để giả lập các lớp truy cập dữ liệu, giúp kiểm thử các quy tắc nghiệp vụ như tính trạng thái thanh toán, phân quyền thu nợ hay quy tắc ẩn nhóm hàng mà không cần cơ sở dữ liệu thật. Bộ kiểm thử được chạy bằng Maven Wrapper với lệnh \texttt{mvnw test}, bảo đảm mọi máy đều dùng cùng phiên bản công cụ.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{|p{3.6cm}|p{3.4cm}|p{3.4cm}|p{3.6cm}|}
+\hline
+\textbf{Yêu cầu (Chương 2)} & \textbf{Công nghệ chọn} & \textbf{Phương án thay thế} & \textbf{Lý do chọn} \\ \hline
+REST API, ngôn ngữ Java & Spring Boot 3.5 & Express, Django, ASP.NET & Đúng phiếu giao nhiệm vụ; giao dịch khai báo \\ \hline
+Lưu đơn và trừ kho nhất quán & Giao dịch + khóa bi quan & Khóa lạc quan & Ít xung đột; không bắt người dùng thử lại \\ \hline
+Bảo mật doanh thu, phân quyền & Spring Security, phiên, bcrypt & JWT & Thu hồi quyền ngay; hợp ứng dụng web đơn \\ \hline
+Lưu trữ dữ liệu quan hệ & MySQL 8 (InnoDB) & PostgreSQL, MongoDB & Đúng phiếu giao nhiệm vụ; khóa mức dòng \\ \hline
+Ánh xạ đối tượng – bảng & JPA, Hibernate, Spring Data JPA & JDBC, MyBatis & Ít mã lặp; hỗ trợ khóa bằng chú thích \\ \hline
+Quản lý cấu trúc dữ liệu & Flyway & Hibernate tự tạo bảng, Liquibase & Kiểm soát ràng buộc; tệp SQL dễ đọc \\ \hline
+Kiểm tra dữ liệu đầu vào & Jakarta Bean Validation & Kiểm tra thủ công & Khai báo tập trung, ít bỏ sót \\ \hline
+Xuất Excel theo mẫu & Apache POI 5.4 & CSV & Giữ bố cục mẫu, ô số tính được \\ \hline
+Giao diện dùng trên điện thoại & HTML, CSS, JS, Bootstrap 5.3 & React, Vue, Tailwind & Không cần biên dịch; đủ cho 7 màn hình \\ \hline
+Kiểm thử & JUnit 5, Mockito & Kiểm thử thủ công & Chạy tự động, lặp lại được \\ \hline
+\end{tabular}
+\caption{Tổng hợp công nghệ lựa chọn}
+\label{table:tong_hop_cong_nghe}
+\end{table}
+
+Chương này đã trình bày nền tảng lý thuyết về giao dịch và khóa, cùng các công nghệ được lựa chọn cho từng yêu cầu của hệ thống như tổng hợp ở Bảng \ref{table:tong_hop_cong_nghe}. Điểm chung của các lựa chọn là ưu tiên công nghệ phổ biến, có tài liệu chính thức đầy đủ và giữ hệ thống ở dạng một ứng dụng duy nhất để phù hợp với quy mô cửa hàng. Chương tiếp theo trình bày cách các công nghệ này được kết hợp trong thiết kế kiến trúc, thiết kế chi tiết và quá trình xây dựng hệ thống.
+
+\end{document}

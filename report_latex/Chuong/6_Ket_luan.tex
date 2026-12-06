@@ -1,0 +1,27 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+% =====================================================================
+% CHƯƠNG 6 – KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN
+% Nguồn hạn chế: docs/review/kich-ban-xau.md mục 6, docs/requirements.md mục 5, docs/NGHIEP_VU.md mục 12.
+% =====================================================================
+
+\section{Kết luận}
+
+So với các phần mềm quản lý bán hàng thương mại như KiotViet và Sapo, hệ thống của đồ án có ít chức năng hơn đáng kể: không quản lý khách hàng, khuyến mãi, bán hàng đa kênh hay hóa đơn điện tử. Đây là lựa chọn có chủ đích. Hệ thống tập trung vào các chức năng đã được chủ cửa hàng xác nhận và bổ sung những điểm đặc thù mà phần mềm phổ thông chưa đáp ứng tốt cho cửa hàng này, gồm đổi người bán bằng PIN trên máy dùng chung, hiển thị tồn kho ngay khi lập đơn và sổ doanh thu theo mẫu dành cho hộ kinh doanh. So với cách ghi sổ tay hiện tại, hệ thống giải quyết được các vấn đề tồn kho, tính tiền, tra cứu và tổng hợp số liệu.
+
+Trong quá trình thực hiện, đồ án đã hoàn thành các nội dung sau: (i) khảo sát cửa hàng qua hai buổi phỏng vấn, tổng hợp thành tài liệu yêu cầu có phân biệt nguồn gốc; (ii) phân tích thiết kế với biểu đồ use case năm phân hệ, biểu đồ hoạt động, biểu đồ trình tự cho tám luồng chính, cơ sở dữ liệu mười hai bảng; (iii) xây dựng ứng dụng web hoàn chỉnh với toàn bộ chức năng trong phiếu giao nhiệm vụ, gồm quản lý sản phẩm, bán hàng có giảm giá, đặt cọc và ghi nợ, quản lý kho, tra cứu đơn, báo cáo doanh thu, bán chạy, bán chậm, lợi nhuận gộp và xuất sổ doanh thu Excel; (iv) kiểm thử với 35 ca kiểm thử đơn vị tự động và 47 kịch bản bất thường; và (v) xây dựng bộ tài liệu bàn giao gồm nhật ký 23 quyết định thiết kế, đặc tả cơ sở dữ liệu, hướng dẫn giao diện và đặc tả nghiệp vụ cho người bảo trì.
+
+Các đóng góp nổi bật đã trình bày ở Chương \ref{chapter:SolutionAndContribution} gồm cơ chế bán hàng nhất quán với giao dịch và khóa bi quan, sổ kho làm nguồn sự thật cho tồn kho, mô hình phân quyền kết hợp đổi người bằng PIN, cơ chế xử lý lỗi tập trung với nhật ký lỗi, và phương pháp truy vết yêu cầu tránh làm thừa chức năng.
+
+Đồ án vẫn còn một số nội dung chưa làm được. Thứ nhất, hệ thống chưa được triển khai lên máy chủ đám mây và chưa được cửa hàng dùng thử thực tế do chưa sắp xếp được lịch với khách hàng, nên các tiêu chí đánh giá theo góc nhìn chủ cửa hàng như tính dễ dùng chưa được kiểm chứng. Thứ hai, một số nghiệp vụ còn được xử lý ở mức đơn giản: phiếu nhập không hủy được mà phải sửa bằng kiểm kê; không có lịch sử từng lần thu nợ và khoản hoàn tiền khi hủy đơn; không hủy được một phần đơn hàng; giá nhập là giá của lần nhập gần nhất nên lợi nhuận gộp chỉ là ước lượng. Thứ ba, hệ thống chưa giới hạn số lần nhập sai mật khẩu đăng nhập và chưa gửi thông báo lỗi tức thời cho quản trị viên. Chức năng nhập danh sách sản phẩm từ Excel phục vụ nhập liệu ban đầu cũng đang tạm hoãn.
+% TODO(SV): sau khi dùng thử tại quán, cập nhật đoạn trên (bỏ ý "chưa dùng thử", thêm kết quả và góp ý).
+
+Qua đồ án, sinh viên rút ra ba bài học. Bài học thứ nhất là kiểm thử các trường hợp bất thường cần được thực hiện sớm và bởi người khác: phiên bản đầu tiên chạy tốt với thao tác thông thường nhưng có nhiều lỗi nghiêm trọng chỉ lộ ra khi người kiểm thử chủ động thử sai. Bài học thứ hai là hiểu đúng nhu cầu quan trọng hơn làm nhiều chức năng; việc ghi lại nguồn gốc mọi yêu cầu giúp giữ sản phẩm đơn giản. Bài học thứ ba là các quyết định thiết kế cần được ghi lại kèm lý do ngay khi đưa ra, vì đó là tài liệu có giá trị nhất khi cần giải thích hoặc bàn giao.
+
+\section{Hướng phát triển}
+
+Trước tiên, để hoàn thiện các chức năng đã làm, các công việc cần thiết gồm: (i) triển khai hệ thống lên máy chủ đám mây với HTTPS và sao lưu tự động hằng đêm về máy tính tại quầy; (ii) tổ chức cho ba thành viên cửa hàng dùng thử, ghi nhận góp ý và điều chỉnh, đặc biệt xác nhận lại các điểm còn mở như cách bán gạch theo viên, hộp hay mét vuông, vai trò của từng người, mẫu sổ doanh thu thực tế cửa hàng dùng và tiêu chí hàng bán chậm; (iii) bổ sung chức năng hủy phiếu nhập dựa trên sổ kho, lịch sử thu nợ và hoàn tiền; (iv) giới hạn số lần đăng nhập sai và gửi thông báo lỗi tức thời cho quản trị viên qua Telegram hoặc thư điện tử; và (v) hoàn thành chức năng nhập danh sách sản phẩm từ tệp Excel.
+
+Sau đó, một số hướng mở rộng có thể nâng cao giá trị của hệ thống nếu cửa hàng có nhu cầu: hỗ trợ quy đổi đơn vị tính và nhóm các biến thể sản phẩm; tính giá vốn theo phương pháp bình quân gia quyền để lợi nhuận gộp chính xác hơn; quét mã vạch bằng camera điện thoại để thêm sản phẩm nhanh; in hóa đơn bán lẻ; cho phép làm việc khi mất mạng và đồng bộ lại sau. Về kỹ thuật, nhờ ranh giới mô-đun rõ ràng, hệ thống có thể chuyển giao diện sang một thư viện như React hoặc Vue mà không thay đổi phía máy chủ, và có thể tách các mô-đun chỉ đọc như báo cáo thành dịch vụ riêng nếu quy mô tăng. Các hướng mở rộng này chỉ nên thực hiện khi được khách hàng xác nhận, để giữ nguyên tắc đơn giản đã giúp hệ thống phù hợp với cửa hàng.
+
+\end{document}

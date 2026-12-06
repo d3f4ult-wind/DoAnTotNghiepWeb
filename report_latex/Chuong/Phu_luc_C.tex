@@ -1,0 +1,155 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+% =====================================================================
+% PHỤ LỤC C – CHI TIẾT KIỂM THỬ VÀ DANH SÁCH API
+% FILE NÀY ĐƯỢC SINH TỰ ĐỘNG bởi scripts/gen_phu_luc_c.py từ docs/review/kich-ban-xau.md
+% và các *Controller.java. Sửa nguồn rồi chạy lại script, đừng sửa tay.
+% =====================================================================
+
+\section{Danh sách kịch bản kiểm thử các trường hợp bất thường}
+Bảng \ref{table:kich_ban_xau} liệt kê 47 kịch bản kiểm thử hệ thống do sinh viên và người kiểm thử xây dựng trong đợt rà soát các trường hợp bất thường, chia thành năm nhóm. Cột kết quả mong đợi là hành vi của hệ thống sau khi đã sửa lỗi; cột mức cho biết mức độ nghiêm trọng nếu hệ thống xử lý sai: Cao là sai dữ liệu tiền hoặc kho, TB là người dùng bị kẹt hoặc nhận thông báo khó hiểu, Thấp là ảnh hưởng trải nghiệm.
+
+\begin{longtable}{|p{0.9cm}|p{5.4cm}|p{7.1cm}|p{0.9cm}|}
+\caption{Kịch bản kiểm thử các trường hợp bất thường}\label{table:kich_ban_xau}\\ \hline
+\textbf{Mã} & \textbf{Kịch bản} & \textbf{Kết quả mong đợi} & \textbf{Mức} \\ \hline
+\endfirsthead
+\hline \textbf{Mã} & \textbf{Kịch bản} & \textbf{Kết quả mong đợi} & \textbf{Mức} \\ \hline
+\endhead
+\multicolumn{4}{|l|}{\textbf{Xoá (ẩn) dữ liệu đang được dùng}} \\ \hline
+1.1 & Ẩn \textbf{nhà phân phối} đang gắn với sản phẩm & Cho ẩn (``ngừng hợp tác''). Sản phẩm \textbf{vẫn giữ tên NPP} (hiện ``(ngừng hợp tác)''), vẫn bán bình thường. Sửa sản phẩm: ô NPP vẫn hiện NPP cũ $\rightarrow$ lưu không mất. Thông báo ``N sản phẩm vẫn giữ tên NPP này'' & Cao \\ \hline
+1.2 & Chọn NPP đã ngừng hợp tác cho \textbf{sản phẩm mới} / sản phẩm khác (gọi API trực tiếp) & Lỗi \texttt{SUPPLIER\_INACTIVE} ``Nhà phân phối … đã ngừng hợp tác, không chọn được'' & TB \\ \hline
+1.3 & Lập \textbf{phiếu nhập} với NPP đã ngừng hợp tác & Lỗi \texttt{SUPPLIER\_INACTIVE} & TB \\ \hline
+1.4 & Ẩn \textbf{nhóm hàng} còn sản phẩm đang kinh doanh & \textbf{Chặn}: \texttt{CATEGORY\_IN\_USE} ``Nhóm … còn N sản phẩm đang kinh doanh. Hãy chuyển sang nhóm khác hoặc ngừng kinh doanh chúng trước.'' & TB \\ \hline
+1.5 & \textbf{Ngừng kinh doanh} sản phẩm đang nằm trong \textbf{giỏ hàng chưa xác nhận} (máy khác) & \texttt{PRODUCT\_INACTIVE} ``Sản phẩm `…' đã ngừng kinh doanh. Bỏ khỏi đơn rồi xác nhận lại.''; danh sách hàng tự tải lại & TB \\ \hline
+1.6 & Nhập hàng cho sản phẩm đã ngừng kinh doanh & \texttt{PRODUCT\_INACTIVE} ``…không nhập hàng được. Kinh doanh lại sản phẩm trước nếu cần.'' & Thấp \\ \hline
+1.7 & \textbf{Lỡ ẩn nhầm} sản phẩm / nhóm / NPP & Trang Sản phẩm (CHỦ): công tắc ``Hiện cả mục đã ẩn'' $\rightarrow$ nút \textbf{Khôi phục / Kinh doanh lại} & TB \\ \hline
+1.8 & Kinh doanh lại sản phẩm mà nhóm của nó đang bị ẩn & \texttt{CATEGORY\_INACTIVE} ``…Khôi phục nhóm hàng trước.'' & Thấp \\ \hline
+1.9 & Đơn cũ / sổ kho cũ của sản phẩm, NPP đã ẩn & Giữ nguyên (không xoá thật bao giờ); đơn chụp sẵn tên + giá lúc bán & -- \\ \hline
+1.10 & Khoá tài khoản nhân viên đã nghỉ & Như cũ + phiên đang mở bị đăng xuất ngay (xem kịch bản 5.1) & -- \\ \hline
+\multicolumn{4}{|l|}{\textbf{Nhập sai kiểu dữ liệu}} \\ \hline
+2.1 & Gõ \textbf{chữ} vào ô tiền (``abc'', ``1tr5'', ``15k'') & Ô tiền \textbf{không gõ được chữ}; dán vào cũng bị lọc. Nếu vẫn lọt: ô đỏ + ``Giá bán: chỉ được nhập chữ số (ví dụ 1500000 hoặc 1.500.000), không có số lẻ.'' & Cao \\ \hline
+2.2 & Ô ``Tiền khách trả'' gõ chữ & Báo lỗi dưới ô, không gửi đơn & Cao \\ \hline
+2.3 & Ô đơn giá trong giỏ gõ ``1.5'' & Lỗi ``Đơn giá: … không có số lẻ'' & Cao \\ \hline
+2.4 & Số lượng có \textbf{3 chữ số lẻ} (0,125 m²) & Lỗi ``Số lượng: … tối đa 2 chữ số sau dấu phẩy'' (frontend + backend \texttt{@Digits}) & Cao \\ \hline
+2.5 & Số \textbf{quá lớn} (giá 99.999.999.999, số lượng 10.000.000) & Lỗi rõ: ``không được lớn hơn 10 tỷ đồng'' / ``không được lớn hơn 1.000.000'' & TB \\ \hline
+2.6 & Tổng đơn / phiếu nhập quá lớn (gõ thừa vài số 0) & \texttt{ORDER\_TOO\_LARGE} / \texttt{RECEIPT\_TOO\_LARGE} kèm số tiền để kiểm tra lại & TB \\ \hline
+2.7 & Số âm, số 0 ở số lượng & ``Dòng 1 -- Số lượng: phải lớn hơn 0'' & Thấp \\ \hline
+2.8 & Gọi API với JSON sai kiểu (\texttt{``quantity'':``ba''}) & \texttt{INVALID\_FORMAT} ``Dòng 1 -- Số lượng: phải là số (giá trị nhận được: ''ba``)'' & TB \\ \hline
+2.9 & Giá trị lạ cho danh sách cố định (\texttt{``paymentMethod'':``BITCOIN''}) & ``Hình thức thanh toán: giá trị không hợp lệ (chỉ nhận: CASH, TRANSFER)'' & Thấp \\ \hline
+2.10 & Tham số URL sai (\texttt{/api/orders?from=2026-13-01}, \texttt{/api/products/abc}) & \texttt{INVALID\_PARAM} ``Từ ngày: giá trị ''2026-13-01`` không hợp lệ (định dạng ngày: YYYY-MM-DD)'' & Thấp \\ \hline
+2.11 & Danh sách hàng chứa phần tử rỗng (\texttt{``items'':[null]}) & \texttt{VALIDATION\_ERROR} ``Dòng 1: không được để trống'' & TB \\ \hline
+2.12 & Số điện thoại có chữ (``09xx abc'') & Ô SĐT chỉ gõ được chữ số, + - . ( ) khoảng trắng; backend kiểm tra \texttt{@Pattern} & Thấp \\ \hline
+2.13 & Trùng tên nhóm hàng (khác hoa thường: ``Gạch'' / ``gạch '') & \texttt{CATEGORY\_NAME\_TAKEN} ``Đã có nhóm hàng tên ''Gạch``'' (+ ``(đang bị ẩn -- có thể khôi phục)'' nếu nhóm đó đã ẩn) & Thấp \\ \hline
+2.14 & Trùng mã sản phẩm & \texttt{PRODUCT\_CODE\_TAKEN} ``Mã ''SP001`` đã dùng cho sản phẩm `…''' & Thấp \\ \hline
+2.15 & Hai NPP đang hợp tác trùng tên & \texttt{SUPPLIER\_NAME\_TAKEN} & Thấp \\ \hline
+2.16 & Giá bán < giá nhập & Hỏi lại ``Giá bán thấp hơn giá nhập -- bán sẽ bị lỗ. Vẫn lưu?'' (vẫn cho lưu -- bán xả hàng) & Thấp \\ \hline
+2.17 & Tra lịch sử đơn khoảng ngày ngược / quá dài & \texttt{INVALID\_RANGE} / \texttt{RANGE\_TOO\_LARGE} (tối đa 366 ngày) & Thấp \\ \hline
+\multicolumn{4}{|l|}{\textbf{Lỗi chưa bắt được -- ứng dụng có ``sập'' không?}} \\ \hline
+3.1 & Lỗi lập trình bất ngờ (NullPointerException…) trong một API & Chỉ yêu cầu đó thất bại; transaction \textbf{rollback} (không lưu dở). Người dùng thấy: ``Đã xảy ra lỗi hệ thống (mã \textbf{E-7K3M9Q}). Lỗi đã được ghi lại cho quản trị viên…''. Lỗi lưu vào bảng \texttt{error\_log} kèm người dùng, chức năng, vết lỗi & Cao \\ \hline
+3.2 & Quản trị viên cần biết có lỗi & Trang \textbf{Quản trị $\rightarrow$ Nhật ký lỗi hệ thống}: danh sách lỗi (số lỗi chưa xử lý), xem vết lỗi, sao chép, bấm ``Đã xử lý'' & TB \\ \hline
+3.3 & Mất kết nối CSDL lúc ghi nhật ký lỗi & Vẫn trả mã lỗi cho người dùng; ghi ra file log của ứng dụng & Thấp \\ \hline
+3.4 & Không trả chi tiết kỹ thuật cho người dùng & Chỉ trả câu thông báo + mã; chi tiết chỉ quản trị viên xem & TB \\ \hline
+3.5 & \textbf{Mất mạng} / máy chủ tắt khi đang bấm Lưu & ``Không kết nối được máy chủ. Kiểm tra mạng… rồi thử lại.'' & TB \\ \hline
+3.6 & Máy chủ trả lỗi không phải JSON (502 khi đang khởi động lại) & ``Máy chủ đang gặp sự cố (lỗi 502). Vui lòng thử lại sau ít phút.'' & Thấp \\ \hline
+3.7 & Lỗi JS không có try/catch (promise bị từ chối) & Hiện thông báo lỗi (\texttt{unhandledrejection} trong \texttt{ui.js}) & Thấp \\ \hline
+3.8 & Gọi sai method / sai đường dẫn API & 405 \texttt{METHOD\_NOT\_ALLOWED}, 404 \texttt{NOT\_FOUND} -- không ghi vào nhật ký lỗi & Thấp \\ \hline
+3.9 & Trình duyệt đóng tab giữa chừng & Bỏ qua, không ghi nhật ký & Thấp \\ \hline
+\multicolumn{4}{|l|}{\textbf{Thao tác đồng thời / bấm 2 lần}} \\ \hline
+4.1 & \textbf{Huỷ đơn} 2 lần liên tiếp / 2 máy cùng huỷ & Dòng đơn bị \textbf{khoá} khi huỷ: yêu cầu thứ hai chờ, rồi thấy ``đã huỷ'' $\rightarrow$ \texttt{ORDER\_CANCELLED} & Cao \\ \hline
+4.2 & Hai máy cùng \textbf{thu nợ} một đơn & Khoá dòng đơn: chạy lần lượt; máy sau báo lỗi / tải lại số mới & Cao \\ \hline
+4.3 & Hai máy cùng bán món cuối cùng & Máy sau thấy ``không đủ hàng'' & -- \\ \hline
+4.4 & Bấm ``Xác nhận đơn'' / ``Lưu phiếu nhập'' 2 lần & -- & -- \\ \hline
+4.5 & Khoá chờ quá lâu / deadlock & \texttt{CONCURRENT\_UPDATE} ``Dữ liệu vừa được người khác thay đổi. Tải lại trang rồi thử lại.'' & Thấp \\ \hline
+\multicolumn{4}{|l|}{\textbf{Tài khoản, quyền, tiền}} \\ \hline
+5.1 & ADMIN \textbf{khoá} tài khoản nhân viên đang dùng & Yêu cầu tiếp theo: bị đăng xuất ngay, cookie ``ghi nhớ'' bị xoá, trang đăng nhập báo ``Tài khoản của bạn vừa bị khoá'' & Cao \\ \hline
+5.2 & ADMIN \textbf{đổi vai trò} (STAFF $\rightarrow$ OWNER hoặc ngược lại) & Có hiệu lực ngay ở yêu cầu tiếp theo & TB \\ \hline
+5.3 & Nhân viên \textbf{giảm số tiền khách đã trả} (gọi API thu nợ với số nhỏ hơn) & \texttt{PAYMENT\_DECREASE\_FORBIDDEN} (403). Chỉ \textbf{CHỦ} được giảm (sửa khi ghi nhầm) & Cao \\ \hline
+5.4 & Huỷ đơn khách \textbf{đã trả tiền} & Hộp xác nhận nhắc ``Khách đã trả … -- nhớ HOÀN LẠI TIỀN cho khách'' & TB \\ \hline
+5.5 & Máy chủ cloud để giờ \textbf{UTC} & Ứng dụng luôn chạy giờ Việt Nam (\texttt{Asia/Ho\_Chi\_Minh}) & Cao \\ \hline
+5.6 & Nhân viên gọi API của CHỦ / ADMIN & -- & -- \\ \hline
+\end{longtable}
+
+\section{Kết quả kiểm thử đơn vị}
+Bảng \ref{table:unit_test} tổng hợp kết quả chạy bộ kiểm thử đơn vị bằng lệnh \texttt{mvnw test} ngày 05/12/2026.
+% TODO(SV): nếu thêm test mới, cập nhật bảng này theo kết quả mvnw test.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{|p{5.2cm}|p{6.6cm}|p{1.2cm}|p{1.2cm}|}
+\hline
+\textbf{Lớp kiểm thử} & \textbf{Nội dung} & \textbf{Số ca} & \textbf{Đạt} \\ \hline
+AccountServiceTest & Quy tắc tạo, sửa, khóa tài khoản & 5 & 5 \\ \hline
+UserSwitchServiceTest & Đổi người bằng PIN, khóa sau 5 lần sai & 4 & 4 \\ \hline
+CatalogRulesTest & Ẩn nhóm hàng, nhà phân phối, trùng mã, khôi phục & 5 & 5 \\ \hline
+FieldLabelsTest & Đổi tên trường sang tiếng Việt & 1 & 1 \\ \hline
+ExcelExportServiceTest & Sổ doanh thu mẫu S1a-HKD & 3 & 3 \\ \hline
+ReportServiceTest & Doanh thu, bán chạy, bán chậm, lợi nhuận gộp & 10 & 10 \\ \hline
+PaymentRulesTest & Thu nợ, quyền giảm số đã trả, khoảng ngày tra cứu & 4 & 4 \\ \hline
+SalesOrderPaymentTest & Suy ra trạng thái thanh toán & 3 & 3 \\ \hline
+\textbf{Tổng} & & \textbf{35} & \textbf{35} \\ \hline
+\end{tabular}
+\caption{Kết quả kiểm thử đơn vị}
+\label{table:unit_test}
+\end{table}
+
+\section{Danh sách API}
+Bảng \ref{table:api} liệt kê 48 điểm truy cập API của hệ thống cùng vai trò được phép gọi. Đặc tả dữ liệu vào ra chi tiết của từng API được trình bày trong tài liệu hướng dẫn giao diện của dự án. Ngoài ra, Spring Security cung cấp hai địa chỉ \texttt{POST /login} và \texttt{POST /logout} cho đăng nhập và đăng xuất.
+
+\begin{longtable}{|p{3.6cm}|p{1.5cm}|p{6.6cm}|p{2.2cm}|}
+\caption{Danh sách API}\label{table:api}\\ \hline
+\textbf{Controller} & \textbf{Phương thức} & \textbf{Đường dẫn} & \textbf{Quyền} \\ \hline
+\endfirsthead
+\hline \textbf{Controller} & \textbf{Phương thức} & \textbf{Đường dẫn} & \textbf{Quyền} \\ \hline
+\endhead
+AdminUserController & GET & \texttt{/api/admin/users} & ADMIN \\ \hline
+AdminUserController & POST & \texttt{/api/admin/users} & ADMIN \\ \hline
+AdminUserController & PUT & \texttt{/api/admin/users/\{id\}} & ADMIN \\ \hline
+AdminUserController & POST & \texttt{/api/admin/users/\{id\}/reset-password} & ADMIN \\ \hline
+AdminUserController & POST & \texttt{/api/admin/users/\{id\}/reset-pin} & ADMIN \\ \hline
+AuthController & GET & \texttt{/api/csrf} & Đã đăng nhập \\ \hline
+AuthController & GET & \texttt{/api/me} & Đã đăng nhập \\ \hline
+AuthController & POST & \texttt{/api/me/password} & Đã đăng nhập \\ \hline
+AuthController & POST & \texttt{/api/me/pin} & Đã đăng nhập \\ \hline
+AuthController & GET & \texttt{/api/session/users} & Đã đăng nhập \\ \hline
+AuthController & POST & \texttt{/api/session/switch} & Đã đăng nhập \\ \hline
+CatalogController & GET & \texttt{/api/categories} & CHỦ, NV \\ \hline
+CatalogController & POST & \texttt{/api/categories} & CHỦ \\ \hline
+CatalogController & PUT & \texttt{/api/categories/\{id\}} & CHỦ \\ \hline
+CatalogController & DELETE & \texttt{/api/categories/\{id\}} & CHỦ \\ \hline
+CatalogController & POST & \texttt{/api/categories/\{id\}/restore} & CHỦ \\ \hline
+CatalogController & GET & \texttt{/api/suppliers} & CHỦ, NV \\ \hline
+CatalogController & POST & \texttt{/api/suppliers} & CHỦ \\ \hline
+CatalogController & PUT & \texttt{/api/suppliers/\{id\}} & CHỦ \\ \hline
+CatalogController & DELETE & \texttt{/api/suppliers/\{id\}} & CHỦ \\ \hline
+CatalogController & POST & \texttt{/api/suppliers/\{id\}/restore} & CHỦ \\ \hline
+CatalogController & GET & \texttt{/api/products} & CHỦ, NV \\ \hline
+CatalogController & GET & \texttt{/api/products/\{id\}} & CHỦ, NV \\ \hline
+CatalogController & POST & \texttt{/api/products} & CHỦ \\ \hline
+CatalogController & PUT & \texttt{/api/products/\{id\}} & CHỦ \\ \hline
+CatalogController & DELETE & \texttt{/api/products/\{id\}} & CHỦ \\ \hline
+CatalogController & POST & \texttt{/api/products/\{id\}/restore} & CHỦ \\ \hline
+ErrorLogController & GET & \texttt{/api/admin/errors} & ADMIN \\ \hline
+ErrorLogController & GET & \texttt{/api/admin/errors/\{id\}} & ADMIN \\ \hline
+ErrorLogController & POST & \texttt{/api/admin/errors/\{id\}/resolve} & ADMIN \\ \hline
+InventoryController & POST & \texttt{/api/inventory/receipts} & CHỦ, NV \\ \hline
+InventoryController & GET & \texttt{/api/inventory/receipts} & CHỦ, NV \\ \hline
+InventoryController & POST & \texttt{/api/inventory/adjustments} & CHỦ \\ \hline
+InventoryController & GET & \texttt{/api/inventory/low-stock} & CHỦ, NV \\ \hline
+InventoryController & GET & \texttt{/api/inventory/movements} & CHỦ, NV \\ \hline
+ReportController & GET & \texttt{/api/reports/revenue} & CHỦ \\ \hline
+ReportController & GET & \texttt{/api/reports/best-sellers} & CHỦ \\ \hline
+ReportController & GET & \texttt{/api/reports/slow-moving} & CHỦ \\ \hline
+ReportController & GET & \texttt{/api/reports/gross-profit} & CHỦ \\ \hline
+ReportController & GET & \texttt{/api/reports/revenue/export} & CHỦ \\ \hline
+OrderController & POST & \texttt{/api/orders} & CHỦ, NV \\ \hline
+OrderController & GET & \texttt{/api/orders} & CHỦ, NV \\ \hline
+OrderController & GET & \texttt{/api/orders/\{id\}} & CHỦ, NV \\ \hline
+OrderController & PATCH & \texttt{/api/orders/\{id\}/payment} & CHỦ, NV \\ \hline
+OrderController & POST & \texttt{/api/orders/\{id\}/cancel} & CHỦ \\ \hline
+SellerController & GET & \texttt{/api/sellers} & CHỦ, NV \\ \hline
+SellerController & POST & \texttt{/api/sellers} & CHỦ \\ \hline
+SellerController & PUT & \texttt{/api/sellers/\{id\}} & CHỦ \\ \hline
+\end{longtable}
+
+\end{document}

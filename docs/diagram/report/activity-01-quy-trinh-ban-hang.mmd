@@ -1,0 +1,29 @@
+%% ACTIVITY – QUY TRÌNH BÁN HÀNG KHI CÓ HỆ THỐNG (Chương 2, mục 2.2.3 – Hình "activity_ban_hang.png")
+%% Nguồn nghiệp vụ: phỏng vấn câu 8 (quy trình bán), câu 13 + 24 (khách chờ rồi mới biết hết hàng), câu 9–11 (giảm giá, thanh toán, cọc/nợ).
+%% Ba làn: Khách hàng | Người bán | Hệ thống.  Xuất: mmdc -i activity-01-quy-trinh-ban-hang.mmd -o activity_ban_hang.png -s 3 -b white
+flowchart TD
+    S((Bắt đầu)) --> K1[Khách đến cửa hàng, nêu nhu cầu]
+    subgraph KH[Khách hàng]
+        K1
+        K2{Khách đồng ý mua?}
+        K3[Thanh toán: trả đủ / đặt cọc / mua chịu]
+    end
+    subgraph NB[Người bán]
+        N1[Tư vấn, tìm sản phẩm trên hệ thống]
+        N3[Thêm sản phẩm vào đơn nháp<br/>sửa số lượng, giá, giảm giá]
+        N4[Báo khách hết hàng<br/>gợi ý sản phẩm khác]
+        N5[Lấy hàng giao khách]
+        N6[Huỷ đơn nháp]
+        N7[Xác nhận đơn, nhập số tiền khách trả]
+    end
+    subgraph HT[Hệ thống]
+        H1[Hiển thị tồn kho và trạng thái<br/>còn / sắp hết / hết]
+        H2[Tự tính tổng tiền]
+        H3[Lưu đơn + trừ kho trong 1 giao dịch]
+        H4[Ghi trạng thái thanh toán<br/>đơn còn nợ chờ thu sau]
+    end
+    K1 --> N1 --> H1 --> D1{Còn đủ hàng?}
+    D1 -- Không --> N4 --> K2
+    D1 -- Có --> N3 --> H2 --> K2
+    K2 -- Không --> N6 --> E1((Kết thúc))
+    K2 -- Có --> N5 --> N7 --> H3 --> H4 --> K3 --> E2((Kết thúc))

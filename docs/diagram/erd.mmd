@@ -108,6 +108,20 @@ erDiagram
         varchar note
         datetime created_at
     }
+    ERROR_LOG {
+        bigint id PK
+        varchar error_code UK "E-XXXXXX – mã người dùng thấy"
+        datetime occurred_at
+        varchar username "người gặp lỗi (có thể trống)"
+        varchar http_method
+        varchar path "chức năng gọi"
+        varchar exception_type
+        varchar message
+        text stack_trace "vết lỗi"
+        boolean resolved
+        datetime resolved_at
+        varchar resolved_by
+    }
 
     SELLER |o--o| APP_USER : "gắn với tài khoản"
     SELLER ||--o{ SALES_ORDER : "bán"
@@ -119,3 +133,4 @@ erDiagram
     STOCK_RECEIPT ||--|{ STOCK_RECEIPT_ITEM : "gồm"
     PRODUCT ||--o{ STOCK_RECEIPT_ITEM : "được nhập trong"
     PRODUCT ||--o{ STOCK_MOVEMENT : "có lịch sử"
+    %% ERROR_LOG (V3, D22) đứng riêng: không có khoá ngoại – ghi được cả khi chưa đăng nhập.

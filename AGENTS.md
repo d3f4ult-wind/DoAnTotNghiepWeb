@@ -48,6 +48,7 @@ report/                 báo cáo đồ án, slide
    - Mẫu chuẩn: `sales/OrderService.java`.
 10. **Phân công:** AI/SV làm backend + CSDL; frontend do người khác làm theo `docs/frontendInstruction.md`. Mỗi khi thêm / đổi API, cập nhật file đó trong cùng lần sửa.
 11. **Lỗi & dữ liệu đầu vào (D22, D23):** không tự bắt lỗi rồi trả 500 trong controller – ném `ApiException(status, CODE, "câu tiếng Việt")`, còn lại để `common/GlobalExceptionHandler` xử lý (lỗi bất ngờ tự ghi `error_log` + trả mã `E-XXXXXX`). Trường tiền / số lượng mới trong DTO dùng giới hạn ở `common/Limits` (`@Digits` + `@DecimalMax`); tên trường mới thêm nhãn tiếng Việt vào `common/FieldLabels`. Không bao giờ xoá thật danh mục – xoá mềm theo D23. Kịch bản xấu cần thử: `docs/review/kich-ban-xau.md`.
+12. **Trước khi refactor / viết lại code nghiệp vụ: đọc `docs/NGHIEP_VU.md`** (bất biến INV-xx, thứ tự các bước, bẫy đã từng gặp, checklist trước khi merge).
 
 ## 5. Lệnh thường dùng
 ```bash

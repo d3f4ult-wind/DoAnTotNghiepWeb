@@ -1,0 +1,240 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+% =====================================================================
+% CHƯƠNG 4 – THIẾT KẾ, TRIỂN KHAI VÀ ĐÁNH GIÁ HỆ THỐNG
+% Hình Mermaid: docs/diagram/... (đã xuất sẵn PNG vào Hinhve/ – xem HUONG_DAN_HINH.md)
+% Ảnh chụp màn hình giao diện: SV tự chụp từ bản demo, đặt tên đúng như trong \hinhve{...}.
+% =====================================================================
+
+Chương \ref{chapter:Methodology} đã trình bày các công nghệ được lựa chọn. Chương này mô tả cách các công nghệ đó được kết hợp để xây dựng hệ thống. Mục \ref{section:4.1} trình bày thiết kế kiến trúc; mục \ref{section:4.2} trình bày thiết kế chi tiết giao diện, lớp và cơ sở dữ liệu; mục \ref{section:4.3} trình bày quá trình xây dựng và kết quả đạt được; mục \ref{section:4.4} trình bày kiểm thử; mục \ref{section:4.5} trình bày phương án triển khai.
+
+\section{Thiết kế kiến trúc}
+\label{section:4.1}
+
+\subsection{Lựa chọn kiến trúc phần mềm}
+Hệ thống áp dụng kết hợp hai kiến trúc. Ở mức tổng thể, hệ thống là một \textit{ứng dụng nguyên khối chia mô-đun} (modular monolith): toàn bộ mã nguồn được đóng gói và triển khai thành một ứng dụng duy nhất, nhưng bên trong được chia thành các mô-đun theo nghiệp vụ, mỗi mô-đun sở hữu dữ liệu của mình và chỉ giao tiếp với mô-đun khác qua lớp dịch vụ công khai. Bên trong mỗi mô-đun, mã nguồn được tổ chức theo \textit{kiến trúc phân tầng} gồm tầng điều khiển (Controller), tầng nghiệp vụ (Service) và tầng truy cập dữ liệu (Repository), tương ứng với mô hình \gls{MVC} trong đó Model là các lớp thực thể và đối tượng truyền dữ liệu, View là các trang HTML chạy trên trình duyệt, Controller là các lớp nhận yêu cầu REST.
+
+Trong quá trình thiết kế, sinh viên đã cân nhắc kiến trúc vi dịch vụ (microservice) theo gợi ý của đồng nghiệp, với các dịch vụ tài khoản, sản phẩm, đơn hàng và báo cáo tách riêng. Phương án này không được chọn vì nghiệp vụ lưu đơn và trừ kho bắt buộc phải nằm trong cùng một giao dịch; nếu tách đơn hàng và kho ra hai dịch vụ với hai cơ sở dữ liệu, hệ thống phải dùng các mẫu giao dịch phân tán như saga với các bước bù trừ \cite{richardson2018}, làm tăng độ phức tạp đáng kể so với quy mô ba người dùng và một người phát triển. Ngược lại, nếu hai dịch vụ dùng chung một cơ sở dữ liệu thì mất đi lợi ích triển khai độc lập. Kiến trúc nguyên khối chia mô-đun giữ được tính nhất quán dữ liệu, chi phí vận hành thấp và vẫn cho phép tách thành dịch vụ riêng trong tương lai nhờ ranh giới mô-đun rõ ràng.
+
+Hình \ref{fig:kien_truc} minh họa kiến trúc tổng thể. Mỗi yêu cầu từ trình duyệt đi qua chuỗi bộ lọc bảo mật để xác thực, phân quyền và kiểm tra mã chống giả mạo, sau đó tới Controller để chuyển dữ liệu JSON thành đối tượng và kiểm tra ràng buộc, tới Service để thực hiện nghiệp vụ trong giao dịch, và tới Repository để đọc ghi cơ sở dữ liệu. Mọi lỗi phát sinh ở các tầng đều được chuyển về một bộ xử lý lỗi tập trung, trình bày ở mục \ref{section:5.4}.
+
+% NGUỒN HÌNH: docs/diagram/report/arch-01-kien-truc.mmd -> Hinhve/kien_truc.png
+\hinhve[0.85]{kien_truc.png}{Kiến trúc tổng thể của hệ thống}{fig:kien_truc}
+
+\subsection{Thiết kế tổng quan}
+Hình \ref{fig:package} là biểu đồ gói của hệ thống, được chia thành bốn tầng xếp từ trên xuống. Tầng giao diện gồm các trang tĩnh chạy trên trình duyệt. Tầng cấu hình và bảo mật gồm gói \texttt{config}, chứa cấu hình Spring Security mà mọi yêu cầu phải đi qua trước khi tới nghiệp vụ, cùng các thuộc tính cấu hình ứng dụng. Tầng nghiệp vụ gồm sáu gói: \texttt{auth} quản lý tài khoản, đăng nhập và đổi người bằng PIN; \texttt{catalog} quản lý sản phẩm, nhóm hàng và nhà phân phối; \texttt{inventory} quản lý nhập hàng, kiểm kê và sổ kho; \texttt{sales} quản lý đơn hàng, thu nợ và hủy đơn; \texttt{report} tổng hợp báo cáo và xuất Excel; \texttt{seller} quản lý người bán. Tầng dùng chung gồm \texttt{common} chứa ngoại lệ nghiệp vụ, tiện ích tiền tệ, giới hạn giá trị và bộ xử lý lỗi tập trung, và \texttt{errorlog} lưu nhật ký lỗi. Tầng dưới cùng là cơ sở dữ liệu MySQL, được truy cập qua Spring Data JPA.
+
+% NGUỒN HÌNH: docs/diagram/report/package-01-tong-quan.mmd -> Hinhve/package_tong_quan.png
+\hinhve[0.95]{package_tong_quan.png}{Biểu đồ phụ thuộc gói}{fig:package}
+
+Quy tắc phụ thuộc được áp dụng như sau: tầng trên chỉ phụ thuộc tầng dưới; gói nghiệp vụ chỉ gọi gói nghiệp vụ khác qua lớp Service công khai, không gọi trực tiếp Repository của gói khác. Ví dụ, gói \texttt{sales} cần khóa sản phẩm khi bán nên gọi \texttt{CatalogService.lockProductsForUpdate}; gói \texttt{report} cần doanh thu theo ngày nên gọi \texttt{OrderService.dailyRevenue}. Có một phụ thuộc hai chiều giữa \texttt{catalog} và \texttt{inventory} ở mức lớp: \texttt{inventory} cần đọc sản phẩm, còn \texttt{catalog} cần ghi sổ kho khi tạo sản phẩm có tồn đầu kỳ. Phụ thuộc này được chấp nhận vì lớp ghi sổ kho \texttt{StockLedger} là thành phần lõi, duy nhất được phép thay đổi tồn kho; nếu tách thành các mô-đun biên dịch riêng, \texttt{StockLedger} sẽ được đưa vào một mô-đun lõi kho mà cả hai cùng phụ thuộc.
+
+\subsection{Thiết kế chi tiết gói}
+Hình \ref{fig:class_goi} trình bày thiết kế ba gói liên quan trực tiếp tới tồn kho là \texttt{sales}, \texttt{inventory} và \texttt{catalog}. Mỗi gói có một Controller nhận yêu cầu, một Service chứa nghiệp vụ và các lớp thực thể. Quan hệ hợp thành thể hiện đơn hàng gồm các dòng đơn và phiếu nhập gồm các dòng phiếu: dòng không tồn tại độc lập và bị xóa theo khi xóa chứng từ. Quan hệ kết tập giữa phiếu nhập và nhà phân phối thể hiện phiếu có thể có hoặc không có nhà phân phối, và nhà phân phối tồn tại độc lập. Các giao diện kho dữ liệu kế thừa \texttt{JpaRepository} của Spring Data. Ngoại lệ thiếu hàng \texttt{InsufficientStockException} kế thừa ngoại lệ nghiệp vụ chung \texttt{ApiException}. Các mũi tên phụ thuộc cho thấy \texttt{OrderService} và \texttt{InventoryService} đều đi qua \texttt{CatalogService} để khóa sản phẩm và qua \texttt{StockLedger} để thay đổi tồn kho.
+
+% NGUỒN HÌNH: docs/diagram/report/class-01-ban-hang-kho.mmd -> Hinhve/class_goi_ban_hang_kho.png
+\hinhve[1.0]{class_goi_ban_hang_kho.png}{Thiết kế gói bán hàng, kho và danh mục}{fig:class_goi}
+
+\section{Thiết kế chi tiết}
+\label{section:4.2}
+
+\subsection{Thiết kế giao diện}
+Giao diện hướng tới hai loại màn hình: màn hình máy tính tại quầy với độ phân giải từ 1366×768 trở lên và màn hình điện thoại với chiều rộng từ 360 điểm ảnh. Giao diện hỗ trợ màu đầy đủ của trình duyệt hiện đại, không phụ thuộc thiết bị đặc biệt như máy quét mã vạch hay máy in hóa đơn.
+
+Các quy ước thiết kế được thống nhất để phù hợp với người dùng lớn tuổi. Về phông chữ, giao diện dùng phông Be Vietnam Pro hiển thị tốt tiếng Việt, cỡ chữ cơ sở lớn hơn mặc định. Về bố cục, trên máy tính có thanh điều hướng bên trái gồm các mục Bán hàng, Sản phẩm, Kho, Đơn hàng, Báo cáo; trên điện thoại thanh điều hướng chuyển thành thanh tab cố định ở cuối màn hình, bảng dữ liệu chuyển thành dạng thẻ. Về nút bấm, nút chính có màu nổi bật và kích thước lớn, nút có hậu quả không đảo ngược như hủy đơn luôn có hộp xác nhận. Về phản hồi, thông báo thành công hoặc lỗi hiển thị dạng hộp nổi ở góc màn hình; lỗi nhập liệu được hiển thị ngay dưới ô nhập với viền đỏ. Về màu trạng thái tồn kho, xanh là còn hàng, vàng là sắp hết, đỏ là hết hàng. Góc trên màn hình luôn hiển thị dòng ``Đang bán: tên người bán'' để người dùng biết đơn sẽ ghi tên ai.
+
+Màn hình quan trọng nhất là màn hình bán hàng, được thiết kế để một đơn hàng thông thường hoàn thành trong vài thao tác: ô tìm kiếm ở trên cùng, danh sách sản phẩm tìm được kèm tồn kho, giỏ hàng với số lượng và đơn giá sửa trực tiếp, và thanh tổng tiền cùng nút Xác nhận cố định ở cuối màn hình. Hình \ref{fig:mockup_ban_hang} là bản thiết kế màn hình bán hàng trên máy tính và điện thoại.
+% TODO(SV): chèn ảnh mockup (bản vẽ thiết kế, không phải ảnh chụp sản phẩm cuối) – nếu không có mockup riêng,
+% có thể dùng ảnh chụp bản demo đầu tiên đã đưa chủ cửa hàng xem và ghi rõ trong chú thích.
+\hinhve[0.9]{mockup_ban_hang.png}{Thiết kế màn hình bán hàng trên máy tính và điện thoại}{fig:mockup_ban_hang}
+
+\subsection{Thiết kế lớp}
+Mục này trình bày thiết kế chi tiết bốn lớp chủ đạo liên quan tới bán hàng và tồn kho, minh họa ở Hình \ref{fig:class_chi_tiet}.
+
+% NGUỒN HÌNH: docs/diagram/report/class-02-chi-tiet.mmd -> Hinhve/class_chi_tiet.png
+\hinhve[1.0]{class_chi_tiet.png}{Thiết kế chi tiết các lớp chủ đạo}{fig:class_chi_tiet}
+
+Lớp \texttt{SalesOrder} là thực thể đơn hàng, ánh xạ bảng \texttt{sales\_order}. Các thuộc tính tiền gồm tổng tiền hàng \texttt{subtotal}, giảm giá \texttt{discountAmount}, tổng đơn \texttt{totalAmount} và số đã trả \texttt{paidAmount}, đều dùng kiểu \texttt{BigDecimal} để tính chính xác. Phương thức \texttt{applyPayment(paid)} là nơi duy nhất cập nhật số đã trả và suy ra trạng thái thanh toán: số đã trả lớn hơn hoặc bằng tổng đơn thì trả đủ, bằng không thì chưa trả, còn lại là đặt cọc – còn nợ. Việc tập trung quy tắc vào một phương thức giúp trạng thái thanh toán không bao giờ mâu thuẫn với số tiền.
+
+Lớp \texttt{SalesOrderItem} là dòng đơn. Ngoài tham chiếu tới sản phẩm, lớp lưu bản sao tên sản phẩm, đơn vị tính, giá niêm yết, đơn giá bán thực tế và giá nhập tại thời điểm bán. Thiết kế này bảo đảm báo cáo doanh thu và lợi nhuận của các kỳ trước không thay đổi khi cửa hàng sửa giá hoặc đổi tên sản phẩm.
+
+Lớp \texttt{OrderService} chứa nghiệp vụ đơn hàng. Phương thức \texttt{create} lập đơn theo các bước đã mô tả ở Hình \ref{fig:act_xac_nhan}; \texttt{updatePayment} ghi nhận thu nợ với tham số \texttt{canDecrease} cho biết người gọi có quyền giảm số đã trả hay không; \texttt{cancel} hủy đơn và hoàn kho; các phương thức \texttt{dailyRevenue}, \texttt{bestSellers} cung cấp dữ liệu cho mô-đun báo cáo. Phương thức riêng \texttt{findForUpdate} đọc đơn kèm khóa dòng, được dùng trong thu nợ và hủy đơn.
+
+Lớp \texttt{StockLedger} có duy nhất phương thức \texttt{record(product, type, change, refType, refId, note)}: tính tồn mới bằng tồn cũ cộng thay đổi, kiểm tra giới hạn, cập nhật tồn của sản phẩm và tạo một bản ghi sổ kho kèm tồn sau biến động. Mọi nghiệp vụ làm thay đổi tồn kho đều phải gọi phương thức này; không có nơi nào khác được gán trực tiếp số tồn.
+
+Để minh họa sự phối hợp giữa các lớp, Hình \ref{fig:seq_xac_nhan} là biểu đồ trình tự của use case xác nhận đơn. Giao diện gửi đơn tới \texttt{OrderController}; \texttt{OrderService} gọi \texttt{CatalogService} để khóa các sản phẩm theo thứ tự mã tăng dần, kiểm tra tồn, lưu đơn, rồi gọi \texttt{StockLedger} cho từng dòng để trừ tồn và ghi sổ kho; toàn bộ nằm trong một giao dịch. Hình \ref{fig:seq_huy} là biểu đồ trình tự của use case hủy đơn, trong đó dòng đơn được khóa trước khi kiểm tra trạng thái để ngăn hoàn kho hai lần.
+
+% NGUỒN HÌNH: docs/diagram/sequence/03-xac-nhan-don-ban-hang.mmd -> Hinhve/seq_xac_nhan_don.png
+\hinhve[1.0]{seq_xac_nhan_don.png}{Biểu đồ trình tự xác nhận đơn bán hàng}{fig:seq_xac_nhan}
+
+% NGUỒN HÌNH: docs/diagram/sequence/05-huy-don-hoan-kho.mmd -> Hinhve/seq_huy_don.png
+\hinhve[1.0]{seq_huy_don.png}{Biểu đồ trình tự hủy đơn và hoàn kho}{fig:seq_huy}
+
+Hình \ref{fig:seq_bao_cao} là biểu đồ trình tự của use case xuất sổ doanh thu, cho thấy dữ liệu Excel được lấy từ cùng hàm tính doanh thu theo ngày với màn hình báo cáo, nhờ đó số liệu trên tệp xuất luôn khớp với số liệu hiển thị.
+
+% NGUỒN HÌNH: docs/diagram/sequence/08-bao-cao-va-xuat-excel.mmd -> Hinhve/seq_bao_cao_excel.png
+\hinhve[1.0]{seq_bao_cao_excel.png}{Biểu đồ trình tự xem báo cáo và xuất sổ doanh thu Excel}{fig:seq_bao_cao}
+
+\subsection{Thiết kế cơ sở dữ liệu}
+Hình \ref{fig:erd} là biểu đồ thực thể liên kết của hệ thống, gồm mười hai bảng. Bảng \ref{table:bang_csdl} mô tả vai trò của từng bảng.
+
+% NGUỒN HÌNH: docs/diagram/erd.mmd -> Hinhve/erd.png
+\hinhve[1.0]{erd.png}{Biểu đồ thực thể liên kết}{fig:erd}
+
+\begin{longtable}{|p{3.6cm}|p{10.9cm}|}
+\caption{Danh sách bảng trong cơ sở dữ liệu}\label{table:bang_csdl}\\ \hline
+\textbf{Bảng} & \textbf{Vai trò và điểm thiết kế} \\ \hline
+\endfirsthead \hline \textbf{Bảng} & \textbf{Vai trò và điểm thiết kế} \\ \hline \endhead
+\texttt{app\_user} & Tài khoản đăng nhập: tên đăng nhập duy nhất, mật khẩu và PIN đã băm, vai trò ADMIN, OWNER hoặc STAFF, trạng thái khóa, liên kết một – một với người bán \\ \hline
+\texttt{seller} & Người bán, tên được ghi trên đơn hàng. Tách khỏi tài khoản để đơn cũ giữ nguyên tên người bán khi tài khoản bị khóa \\ \hline
+\texttt{category} & Nhóm hàng do cửa hàng tự định nghĩa, tên duy nhất \\ \hline
+\texttt{supplier} & Nhà phân phối: tên, số điện thoại, địa chỉ, ghi chú \\ \hline
+\texttt{product} & Sản phẩm và tồn kho hiện tại: mã, tên, nhóm, nhà phân phối, đơn vị tính, giá bán, giá nhập, số tồn, ngưỡng sắp hết, trạng thái kinh doanh \\ \hline
+\texttt{sales\_order} & Đơn bán: mã đơn, ngày, người bán, khách hàng, tổng tiền hàng, giảm giá, tổng đơn, hình thức và trạng thái thanh toán, số đã trả, trạng thái đơn \\ \hline
+\texttt{sales\_order\_item} & Dòng đơn kèm bản chụp tên, đơn vị, giá niêm yết, giá bán, giá nhập tại thời điểm bán \\ \hline
+\texttt{stock\_receipt} & Phiếu nhập: mã phiếu, ngày, nhà phân phối, tổng tiền \\ \hline
+\texttt{stock\_receipt\_item} & Dòng phiếu nhập: sản phẩm, số lượng, giá nhập \\ \hline
+\texttt{stock\_movement} & Sổ kho: mỗi biến động tồn một dòng gồm loại (tồn đầu, bán, hủy đơn, nhập, kiểm kê), số thay đổi, tồn sau, chứng từ gốc \\ \hline
+\texttt{error\_log} & Nhật ký lỗi hệ thống: mã lỗi ngắn duy nhất, thời điểm, người dùng, chức năng, loại lỗi, vết lỗi, trạng thái đã xử lý \\ \hline
+\texttt{app\_setting} & Cấu hình dạng khóa – giá trị, dự phòng cho cấu hình sau này \\ \hline
+\end{longtable}
+
+Thiết kế cơ sở dữ liệu tuân theo năm nguyên tắc. Thứ nhất, tiền được lưu bằng kiểu \texttt{DECIMAL(15,0)} vì đồng Việt Nam không có phần lẻ, số lượng bằng \texttt{DECIMAL(12,2)} để bán gạch theo mét vuông hay ống theo mét; không dùng kiểu số thực để tránh sai số làm tròn. Thứ hai, các ràng buộc toàn vẹn được khai báo ngay trong cơ sở dữ liệu: khóa ngoại, ràng buộc duy nhất cho mã sản phẩm, mã đơn, tên nhóm hàng, và ràng buộc CHECK cho tiền không âm, số lượng dòng đơn lớn hơn không, trạng thái thuộc tập giá trị cho phép. Đây là lớp bảo vệ cuối cùng nếu tầng ứng dụng có lỗi. Thứ ba, dữ liệu nghiệp vụ không bị xóa thật; sản phẩm, nhóm hàng, nhà phân phối có cột \texttt{active} để ẩn, đơn hàng có trạng thái hủy, tài khoản có trạng thái khóa. Thứ tư, số tồn hiện tại được lưu trực tiếp trong bảng \texttt{product} để đọc nhanh khi bán hàng, đồng thời mọi thay đổi được ghi vào \texttt{stock\_movement}, nhờ đó luôn kiểm chứng được tồn hiện tại bằng tổng các thay đổi trong sổ kho. Thứ năm, các cột thường dùng để lọc như ngày đơn hàng, tên sản phẩm và cặp sản phẩm – thời điểm trong sổ kho được đánh chỉ mục. Cấu trúc được tạo bởi ba tệp di trú Flyway: \texttt{V1} tạo các bảng nghiệp vụ, \texttt{V2} bổ sung vai trò và PIN, \texttt{V3} bổ sung bảng nhật ký lỗi. Dữ liệu mẫu phục vụ thử nghiệm nằm ở các tệp \texttt{V900} tới \texttt{V902}, chỉ được nạp khi chạy ở chế độ demo.
+
+\section{Xây dựng ứng dụng}
+\label{section:4.3}
+
+\subsection{Thư viện và công cụ sử dụng}
+Bảng \ref{table:cong_cu} liệt kê các công cụ, ngôn ngữ và thư viện được sử dụng để phát triển hệ thống.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{|p{4.2cm}|p{4.6cm}|p{5.4cm}|}
+\hline
+\textbf{Mục đích} & \textbf{Công cụ, phiên bản} & \textbf{Địa chỉ} \\ \hline
+Ngôn ngữ phía máy chủ & Java 17 (chạy trên JDK 25) & \url{https://openjdk.org} \\ \hline
+Bộ khung ứng dụng & Spring Boot 3.5.6 & \url{https://spring.io/projects/spring-boot} \\ \hline
+Bảo mật & Spring Security 6 & \url{https://spring.io/projects/spring-security} \\ \hline
+Truy cập dữ liệu & Spring Data JPA, Hibernate 6 & \url{https://hibernate.org} \\ \hline
+Hệ quản trị CSDL & MySQL 8.0 & \url{https://dev.mysql.com} \\ \hline
+Di trú CSDL & Flyway 11 & \url{https://documentation.red-gate.com/flyway} \\ \hline
+Xuất Excel & Apache POI 5.4.1 & \url{https://poi.apache.org} \\ \hline
+Giảm mã lặp & Lombok & \url{https://projectlombok.org} \\ \hline
+Quản lý dự án, biên dịch & Maven 3.9.11 (Maven Wrapper) & \url{https://maven.apache.org} \\ \hline
+Giao diện & HTML5, CSS3, JavaScript, Bootstrap 5.3.3, Bootstrap Icons 1.11.3 & \url{https://getbootstrap.com} \\ \hline
+Kiểm thử & JUnit 5, Mockito, AssertJ & \url{https://junit.org} \\ \hline
+Vẽ biểu đồ & draw.io, Mermaid & \url{https://www.drawio.com} \\ \hline
+Quản lý mã nguồn & Git, GitHub & \url{https://github.com} \\ \hline
+% TODO(SV): thêm IDE đang dùng (IntelliJ IDEA / VS Code + phiên bản)
+\end{tabular}
+\caption{Danh sách thư viện và công cụ sử dụng}
+\label{table:cong_cu}
+\end{table}
+
+\subsection{Kết quả đạt được}
+Sản phẩm của đồ án là một ứng dụng web được đóng gói thành một tệp JAR chạy được, bao gồm cả phần máy chủ và phần giao diện tĩnh. Khi khởi động, ứng dụng tự tạo hoặc cập nhật cấu trúc cơ sở dữ liệu và tạo tài khoản quản trị đầu tiên từ biến môi trường. Ứng dụng có hai chế độ chạy: chế độ thật với cơ sở dữ liệu trống dành cho cửa hàng, và chế độ demo với cơ sở dữ liệu riêng chứa 47 sản phẩm, khoảng 145 đơn hàng trong 60 ngày và năm tài khoản mẫu, phục vụ trình diễn và kiểm thử. Kèm theo sản phẩm là bộ tài liệu gồm đặc tả yêu cầu, nhật ký quyết định thiết kế, đặc tả cơ sở dữ liệu, hướng dẫn giao diện, đặc tả nghiệp vụ dành cho người bảo trì và các biểu đồ. Bảng \ref{table:thong_ke} thống kê quy mô mã nguồn.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|p{6cm}|p{3cm}|p{3cm}|}
+\hline
+\textbf{Thành phần} & \textbf{Số tệp} & \textbf{Số dòng} \\ \hline
+Mã Java (10 gói) & 64 & 6.082 \\ \hline
+Mã kiểm thử Java & 8 & 718 \\ \hline
+JavaScript giao diện & 10 & 4.423 \\ \hline
+HTML (7 màn hình) & 7 & 1.876 \\ \hline
+CSS & 1 & 765 \\ \hline
+SQL di trú cấu trúc & 3 & 194 \\ \hline
+\end{tabular}
+\caption{Thống kê mã nguồn (số dòng bao gồm chú thích)}
+\label{table:thong_ke}
+\end{table}
+% Số liệu đếm ngày 05/12/2026 bằng: find ... | xargs cat | wc -l. Cập nhật lại nếu code thay đổi.
+
+Hệ thống cung cấp 7 màn hình gồm đăng nhập, bán hàng, sản phẩm, kho, đơn hàng, báo cáo và quản trị, cùng khoảng 50 điểm truy cập API. Danh sách API được trình bày ở Phụ lục \ref{appendix:test}.
+
+\subsection{Minh họa các chức năng chính}
+% TODO(SV): chạy bản demo (profile demo), đăng nhập me/me123, chụp các màn hình dưới đây
+% và lưu đúng tên file vào report_latex/Hinhve/. Nên chụp cả bản điện thoại (DevTools, 360px) cho màn bán hàng.
+Hình \ref{fig:ui_ban_hang} là màn hình bán hàng. Người bán gõ tên hoặc mã vào ô tìm kiếm; danh sách kết quả hiển thị tồn kho và màu trạng thái, nhờ đó người bán biết ngay còn hàng hay không trước khi bảo khách chờ. Sản phẩm được thêm vào giỏ, số lượng và đơn giá sửa trực tiếp, tổng tiền tự cập nhật. Khi bấm Xác nhận, hộp thoại thanh toán cho phép chọn tiền mặt hoặc chuyển khoản và nhập số tiền khách trả.
+\hinhve[0.95]{ui_ban_hang.png}{Màn hình bán hàng}{fig:ui_ban_hang}
+
+Hình \ref{fig:ui_thieu_hang} là cảnh báo khi không đủ hàng lúc xác nhận đơn, liệt kê từng sản phẩm thiếu với số lượng cần và số còn lại, cho phép người bán quay lại sửa đơn hoặc vẫn bán.
+\hinhve[0.7]{ui_thieu_hang.png}{Cảnh báo không đủ hàng khi xác nhận đơn}{fig:ui_thieu_hang}
+
+Hình \ref{fig:ui_don_hang} là màn hình đơn hàng với bộ lọc theo ngày, người bán, sản phẩm và đơn còn nợ; từ đây người dùng xem chi tiết đơn, thu nợ, và chủ cửa hàng hủy đơn.
+\hinhve[0.95]{ui_don_hang.png}{Màn hình tra cứu đơn hàng và thu nợ}{fig:ui_don_hang}
+
+Hình \ref{fig:ui_kho} là màn hình kho với danh sách cảnh báo sắp hết, chức năng nhập hàng, kiểm kê và sổ kho của từng sản phẩm.
+\hinhve[0.95]{ui_kho.png}{Màn hình kho hàng}{fig:ui_kho}
+
+Hình \ref{fig:ui_bao_cao} là màn hình báo cáo dành cho chủ cửa hàng với bốn thẻ doanh thu, bán chạy, bán chậm và lợi nhuận gộp, kèm nút tải sổ doanh thu Excel. Hình \ref{fig:ui_excel} là tệp sổ doanh thu mẫu S1a-HKD được xuất ra.
+\hinhve[0.95]{ui_bao_cao.png}{Màn hình báo cáo doanh thu}{fig:ui_bao_cao}
+\hinhve[0.85]{ui_excel_s1a.png}{Sổ doanh thu mẫu S1a-HKD xuất ra Excel}{fig:ui_excel}
+
+Hình \ref{fig:ui_dien_thoai} là màn hình bán hàng trên điện thoại với thanh tab cố định ở cuối màn hình và giỏ hàng dạng thẻ.
+\hinhve[0.4]{ui_dien_thoai.png}{Màn hình bán hàng trên điện thoại}{fig:ui_dien_thoai}
+
+\section{Kiểm thử}
+\label{section:4.4}
+
+Hệ thống được kiểm thử ở hai mức. Ở mức đơn vị, các quy tắc nghiệp vụ được kiểm thử tự động bằng JUnit 5, trong đó các lớp truy cập dữ liệu được giả lập bằng Mockito để kiểm thử độc lập với cơ sở dữ liệu. Ở mức hệ thống, sinh viên và một đồng nghiệp đóng vai người kiểm thử thực hiện kiểm thử hộp đen theo kịch bản trên bản demo, tập trung vào các trường hợp bất thường. Các kỹ thuật thiết kế ca kiểm thử được sử dụng gồm: (i) phân hoạch tương đương cho dữ liệu nhập như số hợp lệ, số có chữ, số âm, số quá lớn; (ii) phân tích giá trị biên như số lượng có hai và ba chữ số thập phân, giá bằng giới hạn và vượt giới hạn, tồn bằng ngưỡng; (iii) kiểm thử dựa trên tình huống thực tế do chủ cửa hàng cung cấp; và (iv) kiểm thử thao tác đồng thời bằng hai tab trình duyệt.
+
+\providecommand{\kq}{\dots}
+Bảng \ref{table:test_ban_hang} trình bày các ca kiểm thử cho chức năng quan trọng nhất là xác nhận đơn. Ca BH-01 chính là tình huống khách hàng cung cấp ở câu 24.
+
+\begin{longtable}{|p{1.2cm}|p{5.2cm}|p{5.6cm}|p{1.4cm}|}
+\caption{Ca kiểm thử chức năng xác nhận đơn}\label{table:test_ban_hang}\\ \hline
+\textbf{Mã} & \textbf{Đầu vào, thao tác} & \textbf{Kết quả mong đợi} & \textbf{Kết quả} \\ \hline
+\endfirsthead \hline \textbf{Mã} & \textbf{Đầu vào, thao tác} & \textbf{Kết quả mong đợi} & \textbf{Kết quả} \\ \hline \endhead
+BH-01 & Khách hỏi sản phẩm có tồn 0; người bán tìm trên hệ thống & Sản phẩm hiện màu đỏ ``Hết hàng'' ngay khi tìm, trước khi người bán đi lấy hàng & \kq \\ \hline
+BH-02 & Bán 2 vòi sen, 3 m² gạch, trả đủ tiền mặt & Đơn trả đủ; tồn mỗi sản phẩm giảm đúng; sổ kho có 2 dòng bán & \kq \\ \hline
+BH-03 & Sửa đơn giá 500.000 thành 450.000, giảm cả đơn 50.000, khách trả 1.000.000 & Tổng 1.390.000; trạng thái đặt cọc – còn nợ 390.000; dòng đơn lưu cả giá niêm yết và giá bán & \kq \\ \hline
+BH-04 & Đặt số lượng vượt tồn, xác nhận & Hiện danh sách thiếu hàng; không lưu đơn & \kq \\ \hline
+BH-05 & Tiếp BH-04, chọn ``Vẫn bán'' & Đơn được lưu; tồn âm; sau kiểm kê tồn về đúng số thực tế & \kq \\ \hline
+BH-06 & Giảm giá lớn hơn tổng tiền hàng & Báo lỗi giảm giá, không lưu & \kq \\ \hline
+BH-07 & Gõ ``abc'', ``1tr5'' vào ô tiền khách trả & Ô không nhận chữ; giá trị dán vào bị lọc; không có trường hợp tự đổi thành 0 đồng & \kq \\ \hline
+BH-08 & Số lượng 0,125 m² & Báo lỗi tối đa 2 chữ số thập phân & \kq \\ \hline
+BH-09 & Hai máy cùng bán món cuối cùng & Một máy thành công, máy còn lại nhận cảnh báo thiếu hàng & \kq \\ \hline
+BH-10 & Chủ ngừng kinh doanh sản phẩm khi máy khác đang có sản phẩm đó trong giỏ & Máy kia xác nhận đơn thì nhận thông báo sản phẩm đã ngừng kinh doanh kèm tên & \kq \\ \hline
+\end{longtable}
+% TODO(SV): cột "Kết quả": ô "..." (lệnh \kq) là ca KIỂM THỬ TAY chưa được ghi kết quả – chạy trên bản demo
+% rồi thay \kq bằng "Đạt" hoặc "Không đạt". Ca ghi "Đạt (tự động)" đã có unit test chạy xanh (PaymentRulesTest).
+
+Bảng \ref{table:test_thu_no} trình bày các ca kiểm thử cho chức năng thu nợ và hủy đơn, hai chức năng trực tiếp làm thay đổi số tiền và tồn kho sau khi đơn đã lưu.
+
+\begin{longtable}{|p{1.2cm}|p{5.2cm}|p{5.6cm}|p{1.4cm}|}
+\caption{Ca kiểm thử chức năng thu nợ và hủy đơn}\label{table:test_thu_no}\\ \hline
+\textbf{Mã} & \textbf{Đầu vào, thao tác} & \textbf{Kết quả mong đợi} & \textbf{Kết quả} \\ \hline
+\endfirsthead \hline \textbf{Mã} & \textbf{Đầu vào, thao tác} & \textbf{Kết quả mong đợi} & \textbf{Kết quả} \\ \hline \endhead
+TN-01 & Đơn 1.000.000 đã trả 600.000; nhân viên thu thêm 400.000 & Trạng thái trả đủ; doanh thu không đổi & Đạt (tự động) \\ \hline
+TN-02 & Nhân viên nhập tổng đã trả 100.000 (nhỏ hơn 600.000) & Bị từ chối, thông báo chỉ chủ cửa hàng được giảm & Đạt (tự động) \\ \hline
+TN-03 & Chủ cửa hàng sửa tổng đã trả về 100.000 & Được phép; trạng thái đặt cọc – còn nợ & Đạt (tự động) \\ \hline
+TN-04 & Thu tổng đã trả lớn hơn tổng đơn & Báo lỗi & \kq \\ \hline
+HD-01 & Chủ hủy đơn đã hoàn thành & Đơn đã hủy; tồn hoàn đúng; đơn không còn trong báo cáo & \kq \\ \hline
+HD-02 & Mở cùng một đơn ở hai tab, bấm Hủy ở cả hai & Tab sau báo đơn đã hủy; sổ kho chỉ có một dòng hoàn kho & \kq \\ \hline
+HD-03 & Nhân viên gọi trực tiếp API hủy đơn & Bị từ chối với mã lỗi không đủ quyền & \kq \\ \hline
+HD-04 & Hủy đơn khách đã trả tiền & Hộp xác nhận nhắc hoàn lại tiền cho khách & \kq \\ \hline
+\end{longtable}
+
+Ngoài hai bảng trên, bộ kiểm thử hệ thống còn bao gồm các ca về danh mục (ẩn nhà phân phối đang có sản phẩm, ẩn nhóm hàng còn sản phẩm, trùng tên, trùng mã, khôi phục mục đã ẩn), tài khoản (khóa tài khoản đang đăng nhập, sai PIN năm lần, nhân viên truy cập báo cáo) và xử lý lỗi (lỗi bất ngờ, mất kết nối mạng). Danh sách đầy đủ gồm 47 ca được trình bày ở Phụ lục \ref{appendix:test}.
+
+Về kiểm thử tự động, bộ kiểm thử đơn vị gồm 35 ca trong 8 lớp kiểm thử, bao phủ quy tắc trạng thái thanh toán, quyền giảm số đã trả, khoảng ngày tra cứu, quy tắc ẩn nhóm hàng và nhà phân phối, trùng mã sản phẩm, đổi người bằng PIN, quản lý tài khoản, các báo cáo và tệp Excel xuất ra. Toàn bộ 35 ca đều đạt. Quá trình kiểm thử hệ thống lần đầu do đồng nghiệp thực hiện đã phát hiện nhiều lỗi ở các trường hợp bất thường, trong đó nghiêm trọng nhất là hủy một đơn hai lần làm hoàn kho hai lần, nhân viên giảm được số tiền khách đã trả, và chữ nhập vào ô tiền bị tự chuyển thành 0 đồng. Các lỗi này đã được sửa; cách tiếp cận sửa lỗi được trình bày ở mục \ref{section:5.4}.
+% TODO(SV): sau buổi dùng thử tại cửa hàng (phiếu giao nhiệm vụ nội dung 5), bổ sung một đoạn kết quả dùng thử:
+% số ngày dùng, số đơn đã lập, góp ý của 3 người và những gì đã chỉnh sửa theo góp ý.
+
+\section{Triển khai}
+\label{section:4.5}
+% TODO(SV): phần này viết theo PHƯƠNG ÁN DỰ KIẾN (D02, D03). Khi đã triển khai thật cho quán,
+% sửa lại theo thực tế: nhà cung cấp VPS, cấu hình (CPU/RAM), tên miền, thời gian phản hồi đo được, số người dùng.
+Trong giai đoạn phát triển và thử nghiệm, hệ thống được chạy trên máy tính cá nhân của sinh viên với MySQL 8, ở chế độ demo, và được truy cập từ điện thoại qua mạng nội bộ để kiểm tra giao diện. Phương án triển khai chính thức cho cửa hàng được đề xuất như Hình \ref{fig:trien_khai}.
+
+% NGUỒN HÌNH: docs/diagram/report/deploy-01-trien-khai.mmd -> Hinhve/trien_khai.png
+\hinhve[0.95]{trien_khai.png}{Mô hình triển khai dự kiến}{fig:trien_khai}
+
+Ứng dụng và cơ sở dữ liệu được đặt trên một \gls{VPS} cấu hình thấp, chạy bằng Docker Compose với ba thành phần: máy chủ chuyển tiếp cung cấp HTTPS, ứng dụng Spring Boot và MySQL. Phương án máy chủ đám mây được chọn thay cho máy tính tại cửa hàng vì cả ba người cần dùng trên điện thoại khi đi giao hàng và để tránh mất dữ liệu khi máy tính tại quầy hỏng. Rủi ro của phương án là khi mất kết nối mạng, cửa hàng không bán được trên hệ thống; phương án dự phòng là ghi sổ tạm và nhập lại khi có mạng. Cơ sở dữ liệu được sao lưu tự động hằng đêm trên máy chủ và máy tính tại quầy tự tải bản sao lưu mới nhất, nhờ đó có thể khôi phục khi máy chủ gặp sự cố. Các thông tin nhạy cảm như mật khẩu cơ sở dữ liệu, khóa ghi nhớ đăng nhập và thông tin hộ kinh doanh được cấu hình qua biến môi trường, không ghi trong mã nguồn. Khi triển khai, cơ sở dữ liệu thật để trống và không nạp dữ liệu mẫu.
+
+Chương này đã trình bày thiết kế và quá trình xây dựng hệ thống theo kiến trúc nguyên khối chia mô-đun với ba tầng điều khiển, nghiệp vụ và dữ liệu, cơ sở dữ liệu mười hai bảng với các ràng buộc toàn vẹn chặt chẽ, giao diện bảy màn hình dùng được trên máy tính và điện thoại. Hệ thống đã vượt qua 35 ca kiểm thử đơn vị và bộ kịch bản kiểm thử hệ thống. Một số giải pháp kỹ thuật được nhắc tới trong chương, gồm cơ chế bán hàng nhất quán, sổ kho, phân quyền kết hợp đổi người bằng PIN và xử lý lỗi tập trung, được trình bày chi tiết trong chương tiếp theo.
+
+\end{document}

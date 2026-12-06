@@ -1,0 +1,36 @@
+%% SEQUENCE – XỬ LÝ LỖI BẤT NGỜ VÀ NHẬT KÝ LỖI (D22, thêm 05/12/2026)
+%% Lỗi lập trình bất ngờ không làm sập ứng dụng: chỉ yêu cầu đó thất bại, giao dịch nghiệp vụ bị huỷ,
+%% lỗi được ghi bằng giao dịch RIÊNG (REQUIRES_NEW) để không bị huỷ theo.
+sequenceDiagram
+    autonumber
+    actor U as Người dùng
+    participant FE as Giao diện web
+    participant C as Controller
+    participant S as Service (@Transactional)
+    participant H as GlobalExceptionHandler
+    participant E as ErrorLogService
+    participant DB as CSDL MySQL
+    actor A as Quản trị viên
+    U->>FE: Thao tác (ví dụ xác nhận đơn)
+    FE->>C: POST /api/...
+    C->>S: gọi nghiệp vụ
+    S->>DB: ghi dữ liệu (trong giao dịch)
+    S--xC: ngoại lệ bất ngờ (ví dụ NullPointerException)
+    Note over S,DB: Giao dịch nghiệp vụ bị huỷ – không lưu dở
+    C--xH: ngoại lệ chuyển lên
+    H->>E: record(ngoại lệ, yêu cầu)
+    E->>E: sinh mã E-XXXXXX (không dùng ký tự dễ nhầm)
+    E->>DB: INSERT error_log (giao dịch RIÊNG – REQUIRES_NEW)
+    alt Ghi CSDL thất bại
+        E->>E: ghi ra file log, vẫn trả mã
+    end
+    E-->>H: "E-7K3M9Q"
+    H-->>FE: 500 {code: INTERNAL_ERROR, message: "Đã xảy ra lỗi hệ thống (mã E-7K3M9Q)...", details: {errorCode}}
+    FE-->>U: Hiện thông báo kèm mã lỗi
+    U-->>A: Báo mã E-7K3M9Q
+    A->>FE: Trang Quản trị → Nhật ký lỗi
+    FE->>C: GET /api/admin/errors, GET /api/admin/errors/{id}
+    C->>DB: đọc error_log
+    DB-->>A: thời gian, người dùng, chức năng, vết lỗi
+    A->>FE: Sửa xong → bấm "Đã xử lý"
+    FE->>C: POST /api/admin/errors/{id}/resolve {resolved: true}

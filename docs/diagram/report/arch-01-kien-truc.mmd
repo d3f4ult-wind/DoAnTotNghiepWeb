@@ -1,0 +1,21 @@
+%% KIẾN TRÚC TỔNG THỂ – modular monolith + phân tầng (Chương 4, mục 4.1.1 – Hình "kien_truc.png")
+flowchart TB
+    subgraph Client[Thiết bị người dùng]
+        PC[Trình duyệt máy tính tại quầy]
+        MB[Trình duyệt điện thoại]
+    end
+    subgraph App[Một ứng dụng Spring Boot duy nhất]
+        direction TB
+        ST[Trang tĩnh HTML/CSS/JS<br/>View]
+        SEC[Chuỗi bộ lọc Spring Security<br/>xác thực, phân quyền, CSRF,<br/>làm mới tài khoản]
+        CTRL[Controller – REST API<br/>nhận JSON, kiểm tra dữ liệu]
+        SVC[Service – nghiệp vụ, @Transactional<br/>auth · catalog · sales · inventory · report]
+        REPO[Repository – Spring Data JPA]
+        GEH[GlobalExceptionHandler<br/>+ ErrorLogService]
+    end
+    DB[(MySQL 8 – InnoDB<br/>cấu trúc do Flyway quản lý)]
+    PC & MB -- HTTP(S): trang tĩnh --> ST
+    PC & MB -- HTTP(S): JSON --> SEC --> CTRL --> SVC --> REPO --> DB
+    CTRL -. lỗi .-> GEH
+    SVC -. lỗi .-> GEH
+    GEH -. ghi nhật ký lỗi .-> DB
